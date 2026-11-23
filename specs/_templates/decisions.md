@@ -2,6 +2,8 @@
 
 **Spec:** [spec.md](spec.md)
 
+> Full lane only. Lite features keep their decisions inside `feature.md`.
+
 One line per grilling decision: `<decision>: <reason>`. The spec doesn't repeat them.
 
 ## Decisions

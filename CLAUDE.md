@@ -29,16 +29,7 @@ npm run db:import -- --replace # reload the legacy data/db.json into Postgres
 - The e2e suite is safe: global setup clones the DB into the template `<name>-e2e` (needs `psql`/`pg_dump`) and creates `<name>-e2e-<i>` from it for each of 3 workers (`E2E_WORKERS=1` runs serially); each worker `i` has its own `next dev -p 3200+i` with `NEXT_DIST_DIR=.next-e2e-<i>` and signs in through the login form, and teardown drops all the databases. Files run in parallel, tests inside a file in order, `sql()` and `baseURL` follow the worker's `parallelIndex`, and any console error or failed API call fails the test.
 - `@playwright/test` is pinned to 1.63.0 and `unpdf` to exactly 1.7.0 (newer versions require Node 22; this machine runs Node 24). Prisma is pinned to 7.x for the same reason.
 
-## Architecture
-
-**Domain over an in-memory "AppDb".** The app originally stored everything in `data/db.json`. Domain logic in `src/lib/domain/` still computes over that shape (`AppDb` in `src/lib/types.ts`: one array per collection), mutating arrays in place. Postgres is adapted to it by `src/lib/storage/store.ts`:
-
-- `loadDb(user, collections)` loads only the listed collections, scoped to the user (via `ownedBy`, which walks parent relations for child tables), ordered by `seq`. In development the returned object is a Proxy that **throws if code touches a collection that wasn't loaded** — if you add a domain read, add the collection to the loader.
-- `src/lib/domain/queries.ts` `needs` maps each query to its collections; pages and GET routes call `loadFor(user, "dashboard", "cart", ...)`.
-- Writes persist only what changed: `mark(db, collections)` records array lengths before a mutation, then `insertAppended(tx, db, marks)` inserts the appended rows in parent-before-child `insertOrder`. Updates to existing rows are written explicitly with Prisma in the route.
-- `toRow`/`toRecord` convert between JSON records and Prisma rows: keys the model lacks go into an `extra` JSON column, `dailyLogs.date` is a `YYYY-MM-DD` string in records.
-
-Typical mutating route (`src/app/api/**/route.ts`): `requireSession()` → zod-parse body with a schema from `src/lib/validation/schemas.ts` → `loadFor` → `mark` → domain mutation → `prisma.$transaction(tx => insertAppended(tx, db, marks))` → `json(...)` / `badRequest(error)` from `src/lib/http/respond.ts`.
+## Hard rules
 
 **Storage invariants** (each one caused silent data/display bugs when broken):
 - Every table has a `seq` autoincrement column and every read orders by it; the UI depends on insertion order and many rows share a `created_at` millisecond.
@@ -46,16 +37,9 @@ Typical mutating route (`src/app/api/**/route.ts`): `requireSession()` → zod-p
 - `src/lib/storage/pg.ts` pins the pg session to UTC; the server's default timezone would shift every timestamp.
 - Deletion is soft (`deleted_at`); the Papelera (`/trash`) restores plans, recipes, lists and templates. Filter `!deleted_at` in queries.
 
-**Auth** is a local demo: `nm_session` cookie → `sessions` table (`src/lib/http/auth.ts`). Login has no password and signs into the first user. Server Components use `getPageSession()` (`src/lib/server/session.ts`), which redirects to `/login`. `src/middleware.ts` rewrites `/` to the public landing (`/inicio`) for signed-out visitors and redirects legacy `/?view=` links.
-
-**PDF parsing** (`src/lib/domain/pdf-plan.ts`, `extractPlanFromPdf`) is tuned to one nutritionist's two-column layout: meal name and time ("Entre 7 a 8 am") on the left, "OPCION n:" + uppercase dish title + ingredient lines on the right; "Acompañar tus X con…" lines become per-meal `add_ons`; the "MIS EQUIVALENTES" table becomes `meal.equivalents`; kcal/macros/water go to `nutrition_summary`. Upload goes through a review wizard before saving and writes a PDF copy to `data/private-pdfs`. Dry-run a new PDF with `npx tsx` against `extractPlanFromPdf` before changing the parser.
-
-**Assistant** (`src/lib/domain/chat.ts`, `/api/rag/chat`) is rule-based keyword matching over the user's own plan/recipes/cart — no external AI calls.
-
-**UI**: route group `src/app/(dashboard)` holds the signed-in pages inside `AppShell` (top bar + icon sidebar from `src/components/nutrio/`, which also holds the redesigned dashboard, its `--nt-*` tokens in `tokens.css` and the Urbanist font; see `specs/alt-dashboard/`); feature components live in `src/components/<feature>/` with a plain CSS file per feature, alongside Tailwind v4 and shadcn primitives in `src/components/ui`. Don't name CSS classes after Tailwind utilities (e.g. `.ring`): Tailwind v4 generates the utility for any matching class name in source. Recipe list ↔ detail navigation uses React `<ViewTransition>` (`experimental.viewTransition` in `next.config.mjs`).
-
 **Breakpoints.** The compact layout applies up to 937px: write `@media (max-width: 937px)` and, for the counterpart, `@media (min-width: 938px)`. Tailwind's `md` is set to 938px to match. Do not introduce 760, 767 or 768. Wider tiers (1023, 1279/1280) and component-specific breakpoints stay as written.
 
+Before changing storage, domain logic, API routes, auth, PDF parsing, the assistant or UI layout, read [`docs/architecture.md`](docs/architecture.md).
 
 ## Principles
 
@@ -78,12 +62,18 @@ No agent or teammate performs these without the user's explicit yes:
 - E2E full suite: local
 - Open features limit: 2
 
-Sessions start as the `orchestrator` agent. Lanes: **Lite** (visual or one-module work, ≤ 15 REQs, one gate) and **Full** (data model, migrations, API contracts, auth/security, privacy; ≤ 30 REQs). Over the limit: split the feature.
+Sessions start as the `orchestrator` agent. Every request gets the smallest process its risk allows (ODD entry):
 
-- Specs: `specs/<feature>/` with `spec.md`, `decisions.md`, `tasks.md` (+ `plan.md` in Full). Metrics in `specs/_metrics.md`.
-- Spec versions are `MAJOR.MINOR`; wording fixes change nothing and go straight in as `docs(spec):` commits.
-- Mechanical checks: `node scripts/spec-check.mjs <feature> [--tests [--story USn]]`. Tests cite requirements as `<feature>/REQ-n`.
-- Branches `feature/`, `fix/`, `refactor/`; commits cite `US# T### REQ-#`.
+- **Inline**: small, low-risk changes that pass the diff test (resumable from the request plus `git diff`, one meaningful step). The orchestrator does them itself, test first, no subagents, no document; the commit body carries Cause/Fix/Test.
+- **Lite**: substantial work with no risk topic. One document, `specs/<feature>/feature.md` (Request log verbatim, Specs, Decisions, Approach, Tasks), ≤ 15 REQs, one gate.
+- **Full** (SDD): risk topics (data model, migrations, the storage hard rules, auth, privacy, API contracts, dependency/CI/env changes) or more than 15 REQs. `spec.md`, `decisions.md`, `plan.md`, `tasks.md`, ≤ 30 REQs, two gates.
+
+- Subagents only for a named reason (explore, design, formal spec, context relay, parallel writers, independent check), always given document paths, never summaries.
+- Review by risk tier: low = the orchestrator rereads the diff; medium = reviewer, one lens; high = reviewer, full. Lite reviews once per feature; Full every story.
+- reviewer, investigator and verifier-spec write full reports to `.sdd/reports/` (gitignored) and reply with the verdict and the path; the orchestrator forwards the path and reads reports only when it acts on them, at gates and at loop caps. Each agent loads its own skills (map in `.claude/agents/`); project skills `lean-change` and `ui-review` live in `.claude/skills/`.
+- State lives on disk: `node scripts/spec-check.mjs next [<feature>]` returns the next step; `node scripts/spec-check.mjs <feature> [--tests [--story USn]]` runs the checks. Tests cite `<feature>/REQ-n`.
+- Spec versions are `MAJOR.MINOR`; wording fixes change nothing and go straight in as `docs(spec):` commits. Metrics in `specs/_metrics.md`.
+- Branches `feature/`, `fix/`, `chore/`, `refactor/`; commits cite `US# T### REQ-#`.
 
 ### Test tiers
 
