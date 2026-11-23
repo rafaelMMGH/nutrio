@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { MAX_MESSAGE } from "@/lib/assistant";
+import { GOAL_MAX, GOAL_MIN, isTenths } from "@/lib/weight-goal";
 
 export const loginSchema = z.object({
   email: z.string().email(),
@@ -75,10 +76,27 @@ export const dailyLogSchema = z.object({
   exercised: z.boolean().optional()
 });
 
-export const goalsSchema = z.object({
-  weight_goal_kg: z.number().min(20, "Meta invalida").max(400, "Meta invalida").nullable().optional(),
-  activity_goal_days: z.number().int().min(1).max(7).optional()
-});
+// A weight goal is saved together with its direction and the month it applies to; `null` removes it (metric-dials-goal REQ-13).
+export const goalsSchema = z
+  .object({
+    weight_goal_kg: z
+      .number()
+      .min(GOAL_MIN, "Meta invalida")
+      .max(GOAL_MAX, "Meta invalida")
+      .refine(isTenths, "Meta invalida")
+      .nullable()
+      .optional(),
+    direction: z.enum(["gain", "lose"]).optional(),
+    year: z.number().int().min(1000).max(9999).optional(),
+    month: z.number().int().min(1).max(12).optional(),
+    activity_goal_days: z.number().int().min(1).max(7).optional()
+  })
+  .superRefine((body, ctx) => {
+    if (typeof body.weight_goal_kg !== "number") return;
+    for (const key of ["direction", "year", "month"] as const) {
+      if (body[key] === undefined) ctx.addIssue({ code: "custom", path: [key], message: "Requerido con una meta" });
+    }
+  });
 
 export const mealTypePatchSchema = z.object({
   time_window: z.string().regex(/^(([01]\d|2[0-3]):[0-5]\d)?$/, "Hora invalida")

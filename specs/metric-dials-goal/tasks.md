@@ -18,7 +18,7 @@ Format: `- [ ] T### [P] [US#] Description, cites REQ-n (path/to/file)`
 
 ## Phase 1: Setup
 
-- [ ] T001 [setup] Baseline: `npm run check`; `npx playwright test tests/e2e/dashboard.spec.ts tests/e2e/assistant-progress.spec.ts tests/e2e/assistant-a11y.spec.ts tests/e2e/theme-palette.spec.ts` (respect the e2e lock); report the failing titles to the orchestrator, who records them in decisions.md ("Accepted with known issues") (no files changed)
+- [x] T001 [setup] Baseline: `npm run check`; `npx playwright test tests/e2e/dashboard.spec.ts tests/e2e/assistant-progress.spec.ts tests/e2e/assistant-a11y.spec.ts tests/e2e/theme-palette.spec.ts` (respect the e2e lock); report the failing titles to the orchestrator, who records them in decisions.md ("Accepted with known issues") (no files changed)
 
 ## Phase 2: Foundational (blocks all stories)
 
@@ -28,12 +28,12 @@ None: the single story builds its own pieces in order.
 
 ### Batch A: goal rules, pure (~300 lines)
 
-- [ ] T002 [US1] Unit tests, red, cites REQ-2, REQ-3, REQ-4, REQ-6, REQ-7, REQ-5 (tests/unit/weight-goal.test.ts)
+- [x] T002 [US1] Unit tests, red, cites REQ-2, REQ-3, REQ-4, REQ-6, REQ-7, REQ-5 (tests/unit/weight-goal.test.ts)
   - `toTenths` 74.45 → 745, 70.04 → 700, 70.05 → 701; `isTenths` 70.5 yes, 70.55 no. `latestWeight`: 72.0 on Nov 3 and an empty weight on Nov 10 → 72.0; none → null. `latestRow`: Nov 2026 inserted before Oct 2026 → Nov (REQ-12 key). `inferDirection`: 70/74.5 lose; 80/74.5 and 74.5/74.5 gain; no W gain (REQ-6, REQ-7). `goalDirection`: matching row → row's; row (Nov, 70, lose) with goal 80, W 74.5 → gain; no row 70/74.5 → lose, W 69 → gain (flip); no goal with a row → null (REQ-5).
   - `validateGoal` with W 74.5: every REQ-3 example and exact text (lose 74.4 ok; lose 74.5 and 74.6; gain 74.6 ok; gain 74.5; 29.9; 150.1; 70.55); stored W 74.45 reads 74.5 in the message, lose 74.5 refused, 74.4 ok; no W: gain 40, gain 30, lose 150 ok; missing choice and missing number give both REQ-2 texts, choice first (REQ-11 order).
   - `inheritedNote`: row (Oct 2026, 70) with goal 70 on 1 Dec 2026 → "heredada de octubre"; (Oct 2025) on 15 Nov 2026 → "heredada de octubre de 2025"; same month → null; row goal ≠ active goal → null; no goal → null. `formatKg(74.45)` → "74.5", `formatKg(72)` → "72.0".
   - **Done** red for the missing module.
-- [ ] T003 [US1] Goal rules, cites REQ-2, REQ-3, REQ-4, REQ-5, REQ-6, REQ-7 (src/lib/weight-goal.ts)
+- [x] T003 [US1] Goal rules, cites REQ-2, REQ-3, REQ-4, REQ-5, REQ-6, REQ-7 (src/lib/weight-goal.ts)
   - Plan "Interfaces" `src/lib/weight-goal.ts`; Spanish month names; no React, Prisma or `next/*` imports.
   - **Done** `npx tsx --test tests/unit/weight-goal.test.ts` green; `npm run check` green.
 
@@ -41,14 +41,14 @@ None: the single story builds its own pieces in order.
 
 ### Batch B: history table and migration (~250 lines)
 
-- [ ] T004 [US1] Seed proof e2e, red, cites REQ-6, REQ-12 (tests/e2e/weight-goal-seed.spec.ts, tests/e2e/assistant-helpers.ts)
+- [x] T004 [US1] Seed proof e2e, red, cites REQ-6, REQ-12 (tests/e2e/weight-goal-seed.spec.ts, tests/e2e/assistant-helpers.ts)
   - `@metric-dials-goal`. Reads the text between `-- seed:begin` / `-- seed:end` of the newest `*_weight_goal_months/migration.sql`; synthetic users on the worker database (`sql()`): goal 70 / latest 74.5 → lose; 80 / 74.5 → gain; 74.5 / 74.5 → gain; goal with no weight → gain; 72.0 on Nov 3 then an empty weight on Nov 10 with goal 71 → lose; no goal → no row; soft-deleted user with a goal → row; goal 160 and 70.55 copied unchanged; a user with an existing row for the month (99, gain) unchanged. Month and year expected from the database's `current_date`. Runs the block twice: nothing changed or duplicated. `finally` deletes the synthetic users and every `weight_goal_months` row that did not exist before (the demo user's included).
   - Helpers: `removeUserRows` deletes the user's `weight_goal_months` rows before `users` (FK RESTRICT); add `goalRows()` / `setGoalRow()` / `clearGoalRows()` for later specs.
   - **Done** `npx playwright test tests/e2e/weight-goal-seed.spec.ts` red (no migration file).
-- [ ] T005 [US1] Model and migration file, cites REQ-6, REQ-12 (prisma/schema.prisma, prisma/migrations/<YYYYMMDDHHMMSS>_weight_goal_months/migration.sql)
+- [x] T005 [US1] Model and migration file, cites REQ-6, REQ-12 (prisma/schema.prisma, prisma/migrations/<YYYYMMDDHHMMSS>_weight_goal_months/migration.sql)
   - Plan "Data model": folder named with the real creation time (later than `20261018120000`); DDL from the offline `migrate diff` against the HEAD schema copy in the scratchpad; CHECKs by hand; seed block with markers and `ON CONFLICT DO NOTHING`. No `db:migrate`, no `db:generate` here.
   - **Done** diff output equals the DDL part of migration.sql; T004 green (the e2e template applies migrations from the folder); `npx tsc --noEmit` clean; migration read by the reviewer before T006.
-- [ ] T006 [US1] **STOP: apply the migration to the real database, with the user's yes**, cites REQ-6 (no files)
+- [x] T006 [US1] **STOP: apply the migration to the real database, with the user's yes**, cites REQ-6 (no files)
   - Ask with plan "Running it": suggested `pg_dump`; `show timezone` and `current_date`; `npm run db:migrate` (never accept or run a reset; fallback `npx prisma migrate deploy`; cancel if it asks to name a new migration); effect; undo. Then `npm run db:generate`, warning that :3000 may need a restart. Nothing after this task runs before the yes.
   - **Done** `psql`: table, unique index, FK and both checks exist; one row for the current month per user with a goal, none without; `_prisma_migrations` has the row; `npx tsc --noEmit` sees `weightGoalMonth`.
 
@@ -56,13 +56,13 @@ None: the single story builds its own pieces in order.
 
 ### Batch C: goal API, range and contract (~380 lines)
 
-- [ ] T007 [P] [US1] Unit tests, red, cites REQ-3, REQ-13 (tests/unit/schemas.test.ts, tests/unit/test-hooks.test.ts)
+- [x] T007 [P] [US1] Unit tests, red, cites REQ-3, REQ-13 (tests/unit/schemas.test.ts, tests/unit/test-hooks.test.ts)
   - `goalsSchema`: save with direction, year, month: 20, 29.9, 150.1, 70.55 rejected; 30, 150, 70.5 accepted; goal without direction, without year or without month rejected; month 0, 13, 1.5 and year 1.5 rejected; removal `{ weight_goal_kg: null }` accepted; `{ activity_goal_days: 3 }` alone accepted; `dailyLogSchema` still accepts weight 20 (REQ-13). `testHooks`: `x-e2e-fail: goals` sets the goals flag only with `E2E_HOOKS=1` and not in production; `x-e2e-fail: chat` unchanged.
   - **Done** red.
-- [ ] T008 [P] [US1] API e2e, red, cites REQ-2, REQ-3, REQ-5, REQ-7, REQ-12, REQ-13 (tests/e2e/weight-goal.spec.ts)
+- [x] T008 [P] [US1] API e2e, red, cites REQ-2, REQ-3, REQ-5, REQ-7, REQ-12, REQ-13 (tests/e2e/weight-goal.spec.ts)
   - `test.describe("API @metric-dials-goal")` through `request.put("/api/goals")`: save writes `users.weight_goal_kg` and one row for the sent month (REQ-2); same month replaces (still one row); removal clears the goal, keeps rows, writes none (REQ-5); W 74.5: lose 74.6 → 400, nothing changed (REQ-3); 20 and 70.55 with direction and month → 400; goal without direction → 400; month 13 → 400 (REQ-13); no weight: gain 30 saves; two overlapping saves → one row whose goal equals the active goal (spec edge case); user B (created by SQL, W 80) untouched when A saves, and A with no weights saves gain 40 (REQ-12); PUT `/api/daily-logs/<today>` with weight 20 still 200 (REQ-13); after a save, `/api/rag/chat` "¿Cuál es mi meta?" says "Tu meta de peso es 70 kg." (REQ-7); `x-e2e-fail: goals` → 500 and `serverLog()` shows `[api/goals]` with `save-goal` and no "70". `afterEach` restores the goal, rows and logs.
   - **Done** `npm run test:e2e:tag -- @metric-dials-goal` shows these red.
-- [ ] T009 [US1] Goal write, cites REQ-2, REQ-3, REQ-5, REQ-12, REQ-13 (src/lib/validation/schemas.ts, src/app/api/goals/route.ts, src/lib/domain/queries.ts, src/lib/server/test-hooks.ts)
+- [x] T009 [US1] Goal write, cites REQ-2, REQ-3, REQ-5, REQ-12, REQ-13 (src/lib/validation/schemas.ts, src/app/api/goals/route.ts, src/lib/domain/queries.ts, src/lib/server/test-hooks.ts)
   - Plan "Interfaces" `PUT /api/goals`: session user only; `needs.weightGoal`; `validateGoal` with `latestWeight`; one transaction, user update first; removal writes no row; 400 unlogged, 500 logged with the operation only.
   - **Done** T007 and T008 green; `npm run check` green. Interim on :3000: the modal's goal edit now gets the failure toast (plan "Order of commits") until T013.
 

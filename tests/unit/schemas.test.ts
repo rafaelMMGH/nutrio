@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { MAX_MESSAGE } from "@/lib/assistant";
-import { cartItemSchema, chatSchema } from "@/lib/validation/schemas";
+import { cartItemSchema, chatSchema, dailyLogSchema, goalsSchema } from "@/lib/validation/schemas";
 
 // REQ-4: the request is { message }; scope and recipe_id from old clients are dropped (contract).
 test("chatSchema strips scope and recipe_id", () => {
@@ -25,4 +25,29 @@ test("cartItemSchema rejects a recipe item planned for less than one day", () =>
 test("cartItemSchema still accepts the manual and shopping_list shapes", () => {
   assert.ok(cartItemSchema.parse({ source_type: "manual", name: "Sal", quantity: 1 }));
   assert.ok(cartItemSchema.parse({ source_type: "shopping_list", source_id: "list-1", period_days: 0 }));
+});
+
+// metric-dials-goal/REQ-3, REQ-13: the goals body.
+const save = (goal: number, extra: Record<string, unknown> = {}) => ({ weight_goal_kg: goal, direction: "lose", year: 2026, month: 11, ...extra });
+
+test("metric-dials-goal/REQ-3 goalsSchema accepts 30, 150 and 70.5, and rejects 20, 29.9, 150.1 and 70.55", () => {
+  for (const goal of [30, 150, 70.5]) assert.equal(goalsSchema.safeParse(save(goal)).success, true, String(goal));
+  for (const goal of [20, 29.9, 150.1, 70.55]) assert.equal(goalsSchema.safeParse(save(goal)).success, false, String(goal));
+});
+
+test("metric-dials-goal/REQ-13 a goal needs a direction, a year and a month that exist", () => {
+  const without = (key: string) => Object.fromEntries(Object.entries(save(70)).filter(([name]) => name !== key));
+  const [noDirection, noYear, noMonth] = ["direction", "year", "month"].map(without);
+  for (const body of [noDirection, noYear, noMonth, save(70, { month: 0 }), save(70, { month: 13 }), save(70, { month: 1.5 }), save(70, { year: 2026.5 }), save(70, { direction: "up" })]) {
+    assert.equal(goalsSchema.safeParse(body).success, false, JSON.stringify(body));
+  }
+});
+
+test("metric-dials-goal/REQ-5 REQ-13 removal and the activity goal alone are accepted", () => {
+  assert.equal(goalsSchema.safeParse({ weight_goal_kg: null }).success, true);
+  assert.equal(goalsSchema.safeParse({ activity_goal_days: 3 }).success, true);
+});
+
+test("metric-dials-goal/REQ-13 weight limits are untouched: a daily log still accepts weight 20", () => {
+  assert.equal(dailyLogSchema.safeParse({ weight_kg: 20 }).success, true);
 });
