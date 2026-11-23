@@ -103,10 +103,10 @@ None: the single story builds its own pieces in order.
 
 ### Batch G: story checks
 
-- [ ] T016 [US1] Feature e2e and spec checks, cites REQ-1, REQ-13 (no files)
+- [x] T016 [US1] Feature e2e and spec checks, cites REQ-1, REQ-13 (no files)
   - `npm run test:e2e:tag -- @metric-dials-goal`; `npm run test:e2e:smoke`; `npm run check`; `node scripts/spec-check.mjs metric-dials-goal --tests` (every REQ-1 to REQ-13 cited by a test).
   - **Done** all green.
-- [ ] T017 [US1] Full e2e once, cites REQ-1, REQ-13 (no files)
+- [x] T017 [US1] Full e2e once, cites REQ-1, REQ-13 (no files)
   - `npm run test:e2e` (3 workers, foreground, respect the lock) after all review rounds; compare with T001's known failures.
   - **Done** no failure beyond T001's list.
 

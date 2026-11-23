@@ -54,10 +54,10 @@ Wording changes from the source: references to old D-numbers and REQs were repoi
 
 Items from the tasks' Approvals section that the user approved at the plan gate (date).
 
-- none
+- Full e2e (T017): 28 failures, all in theme-palette.spec.ts and theme-switch.spec.ts (dark theme). Not caused by this feature: e.g. theme-switch:93 looks for "Editar horarios", which exists neither on main nor on this branch. 504 passed.
 
 ## Accepted with known issues
 
 Recorded when a loop hits its cap and the user accepts.
 
-- none
+- Full e2e (T017): 28 failures, all in theme-palette.spec.ts and theme-switch.spec.ts (dark theme). Not caused by this feature: e.g. theme-switch:93 looks for "Editar horarios", which exists neither on main nor on this branch. 504 passed.
