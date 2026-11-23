@@ -92,10 +92,10 @@ None: the single story builds its own pieces in order.
 
 ### Batch F: assistant link (~120 lines)
 
-- [ ] T014 [US1] Tests, red, cites REQ-8 (tests/unit/chat-metrics.test.ts, tests/e2e/assistant-progress.spec.ts, tests/e2e/assistant-a11y.spec.ts, tests/e2e/weight-goal.spec.ts)
+- [x] T014 [US1] Tests, red, cites REQ-8 (tests/unit/chat-metrics.test.ts, tests/e2e/assistant-progress.spec.ts, tests/e2e/assistant-a11y.spec.ts, tests/e2e/weight-goal.spec.ts)
   - Unit: "Fijar mi meta" → `/settings#meta-de-peso` in the weight and goals answers (≈237-250, 431-434); "Registrar mi peso" stays `/`. E2E: `assistant-progress.spec.ts:69` and the `assistant-a11y.spec.ts:1112` loop use the new href; `weight-goal.spec.ts` `@smoke`: no goal, ask "¿Cuál es mi meta?" in the real assistant, choose "Fijar mi meta" → URL `/settings#meta-de-peso` and "Meta de peso" `toBeInViewport()` at 1440×900 and 360×800; "Registrar mi peso" opens `/`.
   - **Done** red.
-- [ ] T015 [US1] Assistant link, cites REQ-8 (src/lib/domain/chat-metrics.ts)
+- [x] T015 [US1] Assistant link, cites REQ-8 (src/lib/domain/chat-metrics.ts)
   - `link("Fijar mi meta", "/settings#meta-de-peso")` at both places. Only if the in-view check fails: the `preventScroll` change in `AssistantChat.tsx` from plan Risks, with its own test line and a note to the orchestrator (assistant-data-scope focus rule).
   - **Done** T014 green; `npm run check` green.
 

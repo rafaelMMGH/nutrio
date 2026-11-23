@@ -1,7 +1,7 @@
 import type { APIRequestContext, Locator, Page } from "@playwright/test";
 import { sql } from "./database";
 import { expectIssues } from "./fixtures";
-import { ask, chatUserId, clearGoalRows, createChatUser, deleteChatUser, expect, goalRows, seedLogs, serverLog, setGoalRow, setGoals, test } from "./assistant-helpers";
+import { ask, openAssistant, chatUserId, clearGoalRows, createChatUser, deleteChatUser, expect, goalRows, seedLogs, serverLog, setGoalRow, setGoals, test } from "./assistant-helpers";
 
 // specs/metric-dials-goal: the goal API (this describe) and the "Meta de peso" section of Configuración. Every spec file
 // runs as its own user (assistant-helpers), so nothing here touches the main user's goal or history.
@@ -348,5 +348,34 @@ test.describe("Meta de peso @metric-dials-goal", () => {
       await expect(target).toBeFocused();
       expect(await hasRing(target)).toBe(true);
     }
+  });
+});
+
+test.describe("Assistant link @metric-dials-goal", () => {
+  /** Asks the real assistant on `start` and returns the link of the given label. */
+  async function askForLink(page: Page, message: string, label: string, start = "/") {
+    await page.goto(start);
+    const ui = await openAssistant(page);
+    await ui.input.fill(message);
+    await ui.send.click();
+    const link = ui.panel.getByRole("link", { name: label });
+    await expect(link).toBeVisible();
+    return link;
+  }
+
+  for (const size of [{ width: 1440, height: 900 }, { width: 360, height: 800 }]) {
+    test(`@smoke metric-dials-goal/REQ-8 "Fijar mi meta" opens Meta de peso in view at ${size.width}x${size.height}`, async ({ chat }) => {
+      await chat.setViewportSize(size);
+      const link = await askForLink(chat, "¿Cuál es mi meta de peso?", "Fijar mi meta");
+      await link.click();
+      await expect(chat).toHaveURL(/\/settings#meta-de-peso$/);
+      await expect(chat.getByRole("heading", { name: "Meta de peso" })).toBeInViewport();
+    });
+  }
+
+  test("metric-dials-goal/REQ-8 'Registrar mi peso' opens the dashboard", async ({ chat }) => {
+    const link = await askForLink(chat, "Mi peso", "Registrar mi peso", "/settings");
+    await link.click();
+    await expect(chat).toHaveURL(/\/$/);
   });
 });

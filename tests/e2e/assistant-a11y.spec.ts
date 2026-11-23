@@ -1109,7 +1109,7 @@ for (const [name, viewport] of [["360 px", PHONE], ["desktop", { width: 1280, he
 test.describe("REQ-34: navigation links at 360 px", () => {
   test.use({ viewport: PHONE });
 
-  for (const [label, href] of [["Registrar mi peso", "/"], ["Fijar mi meta", "/"], ["Subir mi plan", "/plans"]] as const) {
+  for (const [label, href] of [["Registrar mi peso", "/"], ["Fijar mi meta", "/settings#meta-de-peso"], ["Subir mi plan", "/plans"]] as const) {
     test(`"${label}" closes the sheet and the thread survives`, async ({ chat }) => {
       await mockChat(chat, linksAnswer(link(label, href)));
       await chat.goto("/");

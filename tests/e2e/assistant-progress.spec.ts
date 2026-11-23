@@ -66,7 +66,8 @@ test("REQ-27 no weight logs: the empty state with its button, and no weight goal
   setGoals({ weight: null });
   const noGoal = await ask(chatContext.request, "Mi peso", { today: "2026-10-28" });
   expect(noGoal.body.answer).toContain("No has fijado meta de peso.");
-  expect(noGoal.body.blocks[0].buttons).toEqual([{ type: "link", label: "Fijar mi meta", href: "/" }]);
+  // metric-dials-goal/REQ-8: "Fijar mi meta" opens Configuración at "Meta de peso".
+  expect(noGoal.body.blocks[0].buttons).toEqual([{ type: "link", label: "Fijar mi meta", href: "/settings#meta-de-peso" }]);
 });
 
 test("REQ-20 the meals answer follows the pinned today: today, the week against slots × 7, a past day and an empty day", async ({ chatContext }) => {
