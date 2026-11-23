@@ -745,10 +745,15 @@ test("Peso gauge opens the weight editor and saves today's weight", async ({ pag
   const previous = sql(`select weight_kg from daily_logs where date = '${TODAY}'`);
   await page.locator("button.nt-gauge-tile").click();
   const dialog = page.getByRole("dialog");
+  // metric-dials-goal/REQ-7: the goal is set in Configuración only, so the dialog has no "Meta (kg)" and saving a weight never calls /api/goals.
+  await expect(dialog.getByLabel("Meta (kg)")).toHaveCount(0);
+  const goalCalls: string[] = [];
+  page.on("request", (request) => request.url().includes("/api/goals") && goalCalls.push(request.url()));
   await dialog.getByLabel("Peso de hoy (kg)").fill("71.5");
   await Promise.all([page.waitForResponse((r) => r.url().includes("/api/daily-logs/") && r.status() < 400), dialog.getByRole("button", { name: "Guardar" }).click()]);
   await expect(page.locator("button.nt-gauge-tile .nt-gauge-label")).toHaveText("Peso (71.5 kg)");
   expect(Number(sql(`select weight_kg from daily_logs where date = '${TODAY}'`))).toBe(71.5);
+  expect(goalCalls).toEqual([]);
   sql(`update daily_logs set weight_kg = ${previous || "null"} where date = '${TODAY}'`);
 });
 

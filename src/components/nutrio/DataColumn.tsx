@@ -70,11 +70,10 @@ type MetricsProps = {
   onPeriod: (period: Period) => void;
   metrics: Metrics;
   weightToday: number | null;
-  weightGoal: number | null;
-  onSaveWeight: (weight: number | null, goal: number | null) => void;
+  onSaveWeight: (weight: number | null) => void;
 };
 
-export function MetricsCard({ period, onPeriod, metrics, weightToday, weightGoal, onSaveWeight }: MetricsProps) {
+export function MetricsCard({ period, onPeriod, metrics, weightToday, onSaveWeight }: MetricsProps) {
   const [editing, setEditing] = useState(false);
   const { weight } = metrics;
   const dials = metricReadouts(metrics);
@@ -101,7 +100,7 @@ export function MetricsCard({ period, onPeriod, metrics, weightToday, weightGoal
           actionLabel="Registrar peso y meta"
         />
       </div>
-      {editing && <WeightDialog weight={weightToday} goal={weightGoal} onClose={() => setEditing(false)} onSave={(nextWeight, nextGoal) => { setEditing(false); onSaveWeight(nextWeight, nextGoal); }} />}
+      {editing && <WeightDialog weight={weightToday} onClose={() => setEditing(false)} onSave={(nextWeight) => { setEditing(false); onSaveWeight(nextWeight); }} />}
     </Card>
   );
 }
@@ -167,15 +166,14 @@ function parseKg(value: string) {
   return value.trim() === "" ? null : Number.isFinite(number) ? Math.round(number * 10) / 10 : NaN;
 }
 
-function WeightDialog({ weight, goal, onSave, onClose }: { weight: number | null; goal: number | null; onSave: (weight: number | null, goal: number | null) => void; onClose: () => void }) {
-  const [draft, setDraft] = useState({ weight: weight === null ? "" : String(weight), goal: goal === null ? "" : String(goal) });
+function WeightDialog({ weight, onSave, onClose }: { weight: number | null; onSave: (weight: number | null) => void; onClose: () => void }) {
+  const [draft, setDraft] = useState({ weight: weight === null ? "" : String(weight) });
   const [error, setError] = useState<string | null>(null);
   function submit(event: FormEvent) {
     event.preventDefault();
     const nextWeight = parseKg(draft.weight);
-    const nextGoal = parseKg(draft.goal);
-    if ([nextWeight, nextGoal].some((value) => value !== null && (Number.isNaN(value) || value < 20 || value > 400))) return setError("Escribe un peso entre 20 y 400 kg.");
-    onSave(nextWeight, nextGoal);
+    if (nextWeight !== null && (Number.isNaN(nextWeight) || nextWeight < 20 || nextWeight > 400)) return setError("Escribe un peso entre 20 y 400 kg.");
+    onSave(nextWeight);
   }
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
@@ -188,10 +186,6 @@ function WeightDialog({ weight, goal, onSave, onClose }: { weight: number | null
           <label>
             Peso de hoy (kg)
             <input autoFocus inputMode="decimal" value={draft.weight} placeholder="62.5" onChange={(event) => setDraft({ ...draft, weight: event.target.value })} aria-invalid={Boolean(error)} />
-          </label>
-          <label>
-            Meta (kg)
-            <input inputMode="decimal" value={draft.goal} placeholder="56" onChange={(event) => setDraft({ ...draft, goal: event.target.value })} aria-invalid={Boolean(error)} />
           </label>
           {error && <p role="alert" className="nt-weight-error">{error}</p>}
           <DialogFooter>

@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { toast } from "sonner";
 import { useShell } from "@/components/app/AppShell";
 import { dateKey, type Meal } from "@/components/dashboard/food";
 import { compliance } from "@/lib/compliance";
@@ -13,7 +12,7 @@ import { Hero } from "./Hero";
 import { MealTimeline } from "./MealTimeline";
 import { TAP_LOCK_MS, acceptTap, createAdvance } from "./mark-logic";
 import { useToday } from "./useToday";
-import { send, useDailyLogs, type ServerLog } from "./useDailyLogs";
+import { useDailyLogs, type ServerLog } from "./useDailyLogs";
 import "./primitives.css";
 import "./dashboard.css";
 import "./meal-timeline.css";
@@ -32,15 +31,13 @@ export type DashboardProps = {
 };
 
 // Redesigned dashboard (specs/alt-dashboard/plan.md): hero carousel on the left, data column on the right.
-export function Dashboard({ meals, planCreatedAt, dailyLogs, kcalGoal, proteinPct, weightGoal: serverGoal, counts, kpiContext }: DashboardProps) {
+export function Dashboard({ meals, planCreatedAt, dailyLogs, kcalGoal, proteinPct, weightGoal, counts, kpiContext }: DashboardProps) {
   const { refresh } = useShell();
   const today = useToday();
   const logs = useDailyLogs(dailyLogs, refresh);
   const [period, setPeriod] = useState<Period>("week");
 
   // The goal changes optimistically and rolls back if the save fails.
-  const [weightGoal, setWeightGoal] = useState(serverGoal);
-  useEffect(() => setWeightGoal(serverGoal), [serverGoal]);
 
   const slotIds = useMemo(() => meals.map((meal) => meal.id), [meals]);
   const allLogs = logs.list();
@@ -122,18 +119,8 @@ export function Dashboard({ meals, planCreatedAt, dailyLogs, kcalGoal, proteinPc
     }
   }
 
-  async function saveWeight(weight: number | null, goal: number | null) {
+  function saveWeight(weight: number | null) {
     if (weight !== (todayLog.weight_kg ?? null)) void logs.save(today, { weight_kg: weight });
-    if (goal === weightGoal) return;
-    const previous = weightGoal;
-    setWeightGoal(goal);
-    try {
-      await send("/api/goals", "PUT", { weight_goal_kg: goal });
-      refresh();
-    } catch {
-      setWeightGoal(previous);
-      toast.error("No se pudo guardar tu meta");
-    }
   }
 
   return (
@@ -145,7 +132,7 @@ export function Dashboard({ meals, planCreatedAt, dailyLogs, kcalGoal, proteinPc
           contexts={kpiContexts({ plan: kpiContext.plan, newRecipes: kpiContext.newRecipes, recipes: counts.recipes, pending: counts.pendingGroceries, groceries: kpiContext.groceries })}
           planName={kpiContext.planName}
         />
-        <MetricsCard period={period} onPeriod={setPeriod} metrics={metrics} weightToday={todayLog.weight_kg ?? null} weightGoal={weightGoal} onSaveWeight={saveWeight} />
+        <MetricsCard period={period} onPeriod={setPeriod} metrics={metrics} weightToday={todayLog.weight_kg ?? null} onSaveWeight={saveWeight} />
         <div className="nt-pair">
           <MealTimeline meals={meals} doneIds={doneIds} hasPlan={planCreatedAt !== null} shownId={shownId} onSelect={(id) => (id === shownId ? advance.cancel() : go(meals.findIndex((meal) => meal.id === id)))} />
           <ComplianceCard counts={planCounts} since={sinceLabel(planStart, today)} hasPlan={planCreatedAt !== null} />

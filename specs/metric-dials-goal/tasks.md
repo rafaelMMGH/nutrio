@@ -81,10 +81,10 @@ None: the single story builds its own pieces in order.
 
 ### Batch E: the modal no longer edits the goal (~80 lines)
 
-- [ ] T012 [US1] E2E, red, cites REQ-7, REQ-13 (tests/e2e/dashboard.spec.ts)
+- [x] T012 [US1] E2E, red, cites REQ-7, REQ-13 (tests/e2e/dashboard.spec.ts)
   - Extend "Peso gauge opens the weight editor" (≈744): the dialog has "Peso de hoy (kg)" and no "Meta (kg)"; saving a weight sends no `/api/goals` request (`page.on("request")`); comment `metric-dials-goal/REQ-7`.
   - **Done** red.
-- [ ] T013 [US1] Modal without "Meta (kg)", cites REQ-7 (src/components/nutrio/DataColumn.tsx, src/components/nutrio/Dashboard.tsx)
+- [x] T013 [US1] Modal without "Meta (kg)", cites REQ-7 (src/components/nutrio/DataColumn.tsx, src/components/nutrio/Dashboard.tsx)
   - `WeightDialog` drops the goal field and prop; `onSaveWeight(weight)`; `Dashboard` uses the `weightGoal` prop directly and loses the goal call and its `catch {}`. Title, description and "Registrar peso y meta" unchanged unless the user decides otherwise (plan Risks).
   - **Done** T012 green; `npx playwright test tests/e2e/dashboard.spec.ts tests/e2e/assistant-a11y.spec.ts tests/e2e/theme-palette.spec.ts` no new failures against T001; `npm run check` green.
 
