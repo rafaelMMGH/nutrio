@@ -37,7 +37,6 @@ export function Dashboard({ meals, planCreatedAt, dailyLogs, kcalGoal, proteinPc
   const logs = useDailyLogs(dailyLogs, refresh);
   const [period, setPeriod] = useState<Period>("week");
 
-  // The goal changes optimistically and rolls back if the save fails.
 
   const slotIds = useMemo(() => meals.map((meal) => meal.id), [meals]);
   const allLogs = logs.list();
