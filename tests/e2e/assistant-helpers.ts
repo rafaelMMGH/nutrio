@@ -101,6 +101,8 @@ function removeUserRows(userId: string) {
       `delete from carts where user_id = ${u}`,
       ...recipeRowDeletes(u),
       `delete from daily_logs where user_id = ${u}`,
+      // The history table's FK to users is RESTRICT: its rows go before the user.
+      `delete from weight_goal_months where user_id = ${u}`,
       `delete from audit_events where user_id = ${u}`,
       `delete from rag_indexes where user_id = ${u}`,
       `delete from sessions where user_id = ${u}`,
@@ -308,6 +310,32 @@ export function seedLogs(rows: SeedLog[]) {
 export function setGoals({ weight, days }: { weight?: number | null; days?: number }) {
   const sets = [...(weight !== undefined ? [`weight_goal_kg = ${weight ?? "null"}`] : []), ...(days !== undefined ? [`activity_goal_days = ${days}`] : [])];
   if (sets.length) sql(`update users set ${sets.join(", ")} where id = ${lit(currentUser().id)}`);
+}
+
+export type GoalRow = { year: number; month: number; goal_kg: number; direction: "gain" | "lose" };
+
+/** The user's weight-goal history rows, in insertion order (metric-dials-goal). */
+export function goalRows(): GoalRow[] {
+  const out = sql(`select year, month, goal_kg, direction from weight_goal_months where user_id = ${lit(currentUser().id)} order by seq`);
+  return out
+    ? out.split("\n").map((line) => {
+        const [year, month, goal, direction] = line.split("|");
+        return { year: Number(year), month: Number(month), goal_kg: Number(goal), direction: direction as GoalRow["direction"] };
+      })
+    : [];
+}
+
+/** Writes (or replaces) the history row of one month for the user. */
+export function setGoalRow({ year, month, goal_kg, direction }: GoalRow) {
+  const userId = currentUser().id;
+  sql(
+    `insert into weight_goal_months (id, user_id, year, month, goal_kg, direction, created_at, updated_at) values (${lit(`wgm-${userId}-${year}-${String(month).padStart(2, "0")}`)}, ${lit(userId)}, ${year}, ${month}, ${goal_kg}, ${lit(direction)}, now(), now()) on conflict (user_id, year, month) do update set goal_kg = excluded.goal_kg, direction = excluded.direction`
+  );
+}
+
+/** Deletes every history row of the user (test cleanup only: the app never deletes them). */
+export function clearGoalRows() {
+  sql(`delete from weight_goal_months where user_id = ${lit(currentUser().id)}`);
 }
 
 /** Sets the user's name (blank allowed, for "Aún no tengo tu nombre registrado."). */
