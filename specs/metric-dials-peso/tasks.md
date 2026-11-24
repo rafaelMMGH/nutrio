@@ -66,7 +66,7 @@ None: the single detailed story builds its pieces in order.
 - [x] T008 [US1] Prisma field and migration file, cites REQ-11, REQ-14 (prisma/schema.prisma, prisma/migrations/<YYYYMMDDHHMMSS>_daily_log_replaced_weight/migration.sql)
   - Plan "Data model": `replaced_weight_kg Float?` with its comment; folder named with the real creation time (later than `20261123113558`); DDL from the offline `migrate diff` against the HEAD schema copy in the scratchpad. No `db:migrate`, no `db:generate` here.
   - **Done** diff output equals migration.sql (one `ALTER TABLE … ADD COLUMN`); migration read by the reviewer before T009.
-- [ ] T009 [US1] **STOP: apply the migration to the real database, with the user's yes**, cites REQ-14 (no files)
+- [x] T009 [US1] **STOP: apply the migration to the real database, with the user's yes**, cites REQ-14 (no files)
   - Ask with plan "Running it": suggested `pg_dump`; `npm run db:migrate` (never accept or run a reset; fallback `npx prisma migrate deploy`; cancel if it asks to name a new migration); effect; undo. Then, and only then, `npm run db:generate`, warning that :3000 may need a restart. Nothing after this task runs before the yes.
   - **Done** `psql`: `daily_logs.replaced_weight_kg` exists, `double precision`, nullable, every row `null`; `_prisma_migrations` has the row; `npx tsc --noEmit` sees the field.
 - [ ] T010 [US1] Weight limit, the replaced weight and the restore route, cites REQ-10, REQ-11, REQ-14 (src/lib/validation/schemas.ts, src/app/api/daily-logs/[date]/route.ts, src/app/api/daily-logs/[date]/weight-restore/route.ts)
