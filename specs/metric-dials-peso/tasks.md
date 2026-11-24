@@ -110,7 +110,7 @@ None: the single detailed story builds its pieces in order.
 
 ### Batch F: − / +, touch, layout and focus (~300 lines)
 
-- [ ] T017 [US1] E2E, written first and shown red, cites REQ-8, REQ-13, REQ-15, REQ-19, REQ-20, REQ-22 (tests/e2e/metric-dials-peso.spec.ts)
+- [x] T017 [US1] E2E, written first and shown red, cites REQ-8, REQ-13, REQ-15, REQ-19, REQ-20, REQ-22 (tests/e2e/metric-dials-peso.spec.ts)
   - At 66–76 from 71.0: + once → 71.1; + held 1,050 ms (`page.clock`) → 71.8 and one save 600 ms after release (REQ-8); held on to 76.0: + `aria-disabled="true"`, − enabled, focus still on + (not `<body>`); ArrowUp, PageUp and End change nothing; a drag past the end returns to 76.0 on release; below the limit + is enabled again; the same at 66.0 with − (REQ-20). − and + are at least 44×44px at 390 and 360 wide (REQ-8).
   - Touch context at 390×844: computed `touch-action` is `none` on the knob and not `none` on the card; a vertical swipe starting on the card outside the knob scrolls the page and sends no request (REQ-13).
   - Focus: at 1280×800 and at 390×844, from the period tabs Tab goes to "Bajar 0.1 kg", then the Peso knob, then "Subir 0.1 kg"; each focus indicator measures at least 3:1 against the tile in light and dark and lies inside the tile box (REQ-19).

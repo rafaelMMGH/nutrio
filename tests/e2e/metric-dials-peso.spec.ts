@@ -2,6 +2,7 @@ import type { APIRequestContext, Locator, Page } from "@playwright/test";
 import { sql } from "./database";
 import { chatUserId, clearGoalRows, createChatUser, deleteChatUser, expect, seedLogs, setGoalRow, setGoals, test } from "./assistant-helpers";
 import { expectIssues } from "./fixtures";
+import { contrast, effectiveBackground, seedTheme, toRgb, type Theme } from "./theme-helpers";
 
 // specs/metric-dials-peso: the weight API (limits, the replaced weight, the verified Deshacer restore). The spec file runs
 // as its own user (assistant-helpers), so nothing here touches the main user's logs.
@@ -747,6 +748,404 @@ test.describe("Deshacer toast @metric-dials-peso", () => {
       await expect(readout(chat)).toHaveText("72.0");
       await expect(other.getByText("No se pudo deshacer. Intenta de nuevo.")).toHaveCount(0);
       await expect(readout(other)).toHaveText("72.0");
+    });
+  });
+});
+
+/* ---------- The - / + buttons, touch, layout and focus (US1: REQ-8, REQ-13, REQ-15, REQ-19, REQ-20, REQ-22) ---------- */
+
+const minus = (page: Page) => tileOf(page).getByRole("button", { name: "Bajar 0.1 kg", exact: true });
+const plus = (page: Page) => tileOf(page).getByRole("button", { name: "Subir 0.1 kg", exact: true });
+const box = async (locator: Locator) => (await locator.boundingBox())!;
+const dialBoxOf = (page: Page) => tileOf(page).locator(".nt-dial-box");
+/** Lets the page clock run in small steps until `check` holds: the dial's glide and sonner's timers need the clock to move. */
+const untilOnClock = (page: Page, check: () => Promise<boolean>) => expect.poll(async () => (await page.clock.runFor(20), check())).toBe(true);
+const valueNow = (page: Page) => attr(slider(page), "aria-valuenow");
+
+test.describe("- / + buttons @metric-dials-peso", () => {
+  test("metric-dials-peso/REQ-8 + once makes 71.1 and saves it", async ({ chat }) => {
+    scenario({ weight: 71.0 });
+    await open(chat);
+    const puts = trackPuts(chat);
+    const saved = savedResponse(chat);
+    await plus(chat).click();
+    await expect(readout(chat)).toHaveText("71.1");
+    await expect(slider(chat)).toHaveAttribute("aria-valuenow", "71.1");
+    await saved;
+    expect(puts.map((put) => put.body.weight_kg)).toEqual([71.1]);
+    expect(storedToday()).toBe("71.1");
+    await minus(chat).click();
+    await expect(readout(chat)).toHaveText("71.0");
+  });
+
+  test("metric-dials-peso/REQ-8 Enter and Space on the focused buttons give one step each", async ({ chat }) => {
+    scenario({ weight: 71.0 });
+    await open(chat);
+    await plus(chat).focus();
+    await chat.keyboard.press("Enter");
+    await chat.keyboard.press("Space");
+    await expect(readout(chat)).toHaveText("71.2");
+    await minus(chat).focus();
+    await chat.keyboard.press("Enter");
+    await expect(readout(chat)).toHaveText("71.1");
+  });
+
+  test("metric-dials-peso/REQ-8 holding + for 1,050 ms goes 71.0 to 71.8 and one save follows 600 ms after the release", async ({ chat }) => {
+    scenario({ weight: 71.0 });
+    await openOnClock(chat);
+    const puts = trackPuts(chat);
+    const at = await box(plus(chat));
+    await chat.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+    await chat.mouse.down();
+    // The press steps at once, the first repeat comes at 400 ms and then one every 100 ms: 0, 400, 500 ... 1,000 is eight steps.
+    await chat.clock.runFor(399);
+    await expect(readout(chat)).toHaveText("71.1");
+    await chat.clock.runFor(651);
+    await chat.mouse.up();
+    await expect(readout(chat)).toHaveText("71.8");
+    await chat.clock.runFor(560);
+    expect(puts).toEqual([]);
+    await expect.poll(async () => (await chat.clock.runFor(20), puts.length)).toBe(1);
+    expect(puts[0].body.weight_kg).toBe(71.8);
+    await chat.clock.runFor(1_000);
+    expect(puts).toHaveLength(1);
+  });
+
+  for (const side of [
+    { name: "+", end: 76, other: "Bajar 0.1 kg", key: "ArrowUp", page: "PageUp", edge: "End", back: "ArrowDown" },
+    { name: "-", end: 66, other: "Subir 0.1 kg", key: "ArrowDown", page: "PageDown", edge: "Home", back: "ArrowUp" }
+  ]) {
+    test(`metric-dials-peso/REQ-8 REQ-20 held on to ${side.end}.0 the ${side.name} button is aria-disabled and keeps focus, and nothing turns past the end`, async ({ chat }) => {
+      scenario({ weight: 71.0 });
+      await openOnClock(chat);
+      const puts = trackPuts(chat);
+      const button = side.name === "+" ? plus(chat) : minus(chat);
+      const other = side.name === "+" ? minus(chat) : plus(chat);
+      await expect(button).not.toHaveAttribute("aria-disabled", "true");
+      const at = await box(button);
+      await chat.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+      await chat.mouse.down();
+      // Fifty steps: the press, the one at 400 ms and 48 more, 100 ms apart (the last at 5,300 ms).
+      await chat.clock.runFor(5_400);
+      await chat.mouse.up();
+      await expect(readout(chat)).toHaveText(`${side.end}.0`);
+      await expect(button).toHaveAttribute("aria-disabled", "true");
+      await expect(button).not.toHaveAttribute("disabled");
+      await expect(other).not.toHaveAttribute("aria-disabled", "true");
+      await expect(button).toBeFocused();
+      // The limits stay while the gesture is under way: keys at the end change nothing.
+      await slider(chat).focus();
+      for (const key of [side.key, side.page, side.edge]) {
+        await chat.keyboard.press(key);
+        await untilOnClock(chat, async () => (await valueNow(chat)) === side.end);
+      }
+      await expect(readout(chat)).toHaveText(`${side.end}.0`);
+      // A drag past the end winds the needle and returns to the end on release.
+      const degrees = side.name === "+" ? 200 : -200;
+      await drag(chat, degrees);
+      await untilOnClock(chat, async () => (await valueNow(chat)) === side.end);
+      await expect(readout(chat)).toHaveText(`${side.end}.0`);
+      // One notch back and the button works again.
+      await chat.keyboard.press(side.back);
+      await expect(button).not.toHaveAttribute("aria-disabled", "true");
+      await chat.keyboard.press(side.key);
+      await expect(button).toHaveAttribute("aria-disabled", "true");
+      await chat.clock.runFor(700);
+      await expect.poll(async () => (await chat.clock.runFor(20), puts.length)).toBeGreaterThan(0);
+      expect(puts.at(-1)!.body.weight_kg).toBe(side.end);
+    });
+  }
+
+  test("metric-dials-peso/REQ-20 an activation at the limit is ignored: no step, no save", async ({ chat }) => {
+    scenario({ weight: 71.0 });
+    await open(chat);
+    await slider(chat).focus();
+    await chat.keyboard.press("End");
+    await expect(plus(chat)).toHaveAttribute("aria-disabled", "true");
+    const puts = trackPuts(chat);
+    await plus(chat).focus();
+    await chat.keyboard.press("Enter");
+    await expect(plus(chat)).toBeFocused();
+    await expect(readout(chat)).toHaveText("76.0");
+    await chat.waitForTimeout(800);
+    expect(puts.map((put) => put.body.weight_kg)).toEqual([76]);
+  });
+
+  for (const size of [{ width: 390, height: 844 }, { width: 360, height: 800 }]) {
+    test(`metric-dials-peso/REQ-8 - and + are at least 44x44px at ${size.width} wide`, async ({ chat }) => {
+      scenario({ weight: 71.0 });
+      await open(chat, size);
+      for (const button of [minus(chat), plus(chat)]) {
+        const at = await box(button);
+        expect(at.width).toBeGreaterThanOrEqual(44);
+        expect(at.height).toBeGreaterThanOrEqual(44);
+      }
+    });
+  }
+});
+
+test.describe("touch @metric-dials-peso", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test("metric-dials-peso/REQ-13 only the knob captures the finger: a vertical swipe on the card scrolls the page and sends nothing", async ({ chat }) => {
+    scenario({ weight: 71.0 });
+    await open(chat);
+    const touchAction = (locator: Locator) => locator.evaluate((node) => getComputedStyle(node).touchAction);
+    expect(await touchAction(slider(chat))).toBe("none");
+    expect(await touchAction(card(chat))).not.toBe("none");
+    expect(await touchAction(tileOf(chat))).not.toBe("none");
+    const puts = trackPuts(chat);
+    await tileOf(chat).getByText("Peso (kg)", { exact: true }).scrollIntoViewIfNeeded();
+    const before = await chat.evaluate(() => scrollY);
+    const label = await box(tileOf(chat).getByText("Peso (kg)", { exact: true }));
+    const [x, y] = [label.x + label.width / 2, label.y + label.height / 2];
+    const cdp = await chat.context().newCDPSession(chat);
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+    for (let step = 1; step <= 12; step++) {
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: y - step * 15 }] });
+      await chat.waitForTimeout(16);
+    }
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await expect.poll(() => chat.evaluate(() => scrollY)).toBeGreaterThan(before);
+    await chat.waitForTimeout(700);
+    expect(puts).toEqual([]);
+    await expect(readout(chat)).toHaveText("71.0");
+  });
+});
+
+/* Focus ring: the card's rule draws a 3px box-shadow; its colour is composited over the tile to measure it. */
+async function ringOf(target: Locator, page: Page, tile: Locator) {
+  const shadow = await target.evaluate((node) => getComputedStyle(node).boxShadow);
+  const colour = shadow.match(/(?:rgba?|color)\([^)]*\)/)?.[0];
+  expect(colour, `a focus ring on the element (box-shadow: ${shadow})`).toBeTruthy();
+  const [ring, ground] = [await toRgb(page, colour!), await effectiveBackground(tile)];
+  const mixed = [0, 1, 2].map((i) => Math.round(ring[i]! * ring[3] + ground[i]! * (1 - ring[3]))) as [number, number, number];
+  const spread = Number(shadow.match(/(\d+(?:\.\d+)?)px\s*$/)?.[1] ?? 0);
+  return { ratio: contrast([...mixed, 1], ground), spread };
+}
+
+test.describe("focus and layout @metric-dials-peso", () => {
+  test("metric-dials-peso/REQ-19 Tab goes from the period tabs to Bajar, the Peso knob, then Subir, at 1280 and 390 wide", async ({ chat }) => {
+    scenario({ weight: 71.0 });
+    for (const size of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
+      await open(chat, size);
+      await card(chat).getByRole("tab", { selected: true }).focus();
+      await chat.keyboard.press("Tab");
+      await expect(minus(chat), `Bajar at ${size.width}`).toBeFocused();
+      await chat.keyboard.press("Tab");
+      await expect(slider(chat), `knob at ${size.width}`).toBeFocused();
+      await chat.keyboard.press("Tab");
+      await expect(plus(chat), `Subir at ${size.width}`).toBeFocused();
+    }
+  });
+
+  for (const theme of ["light", "dark"] as Theme[]) {
+    test(`metric-dials-peso/REQ-19 the focus indicator of -, the knob and + is at least 3:1 against the tile and inside it, ${theme} theme`, async ({ chat }) => {
+      scenario({ weight: 71.0 });
+      await seedTheme(chat, theme);
+      for (const size of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
+        await open(chat, size);
+        const tile = tileOf(chat);
+        await card(chat).getByRole("tab", { selected: true }).focus();
+        for (const [name, target] of [["Bajar", minus(chat)], ["knob", slider(chat)], ["Subir", plus(chat)]] as const) {
+          await chat.keyboard.press("Tab");
+          await expect(target).toBeFocused();
+          const { ratio, spread } = await ringOf(target, chat, tile);
+          expect(ratio, `${name} ring contrast at ${size.width}, ${theme}`).toBeGreaterThanOrEqual(3);
+          const [t, at] = [await box(tile), await box(target)];
+          expect(at.x - spread, `${name} ring inside the tile (left) at ${size.width}`).toBeGreaterThanOrEqual(t.x);
+          expect(at.x + at.width + spread, `${name} ring inside the tile (right) at ${size.width}`).toBeLessThanOrEqual(t.x + t.width);
+          expect(at.y - spread, `${name} ring inside the tile (top) at ${size.width}`).toBeGreaterThanOrEqual(t.y);
+          expect(at.y + at.height + spread, `${name} ring inside the tile (bottom) at ${size.width}`).toBeLessThanOrEqual(t.y + t.height);
+        }
+      }
+    });
+  }
+
+  test("metric-dials-peso/REQ-19 wide: - lies left of the dial and + right of it, level with it, and the dial stays centred in the tile", async ({ chat }) => {
+    scenario({ weight: 71.0 });
+    for (const size of [{ width: 1280, height: 800 }, { width: 938, height: 780 }]) {
+      await open(chat, size);
+      const [m, p, dial, tile] = [await box(minus(chat)), await box(plus(chat)), await box(dialBoxOf(chat)), await box(tileOf(chat))];
+      const at = `${size.width}`;
+      expect(m.x + m.width, `- left of the dial at ${at}`).toBeLessThanOrEqual(dial.x);
+      expect(p.x, `+ right of the dial at ${at}`).toBeGreaterThanOrEqual(dial.x + dial.width);
+      for (const button of [m, p]) expect(Math.min(button.y + button.height, dial.y + dial.height) - Math.max(button.y, dial.y), `level with the dial at ${at}`).toBeGreaterThan(0);
+      expect(Math.abs(dial.x + dial.width / 2 - (tile.x + tile.width / 2)), `dial centred at ${at}`).toBeLessThanOrEqual(2);
+    }
+  });
+
+  test("metric-dials-peso/REQ-19 compact: - and + lie below the dial, - left of +, each 44x44px", async ({ chat }) => {
+    scenario({ weight: 71.0 });
+    for (const size of [{ width: 390, height: 844 }, { width: 360, height: 800 }]) {
+      await open(chat, size);
+      const [m, p, dial] = [await box(minus(chat)), await box(plus(chat)), await box(dialBoxOf(chat))];
+      const at = `${size.width}`;
+      expect(m.y, `- below the dial at ${at}`).toBeGreaterThanOrEqual(dial.y + dial.height);
+      expect(p.y, `+ below the dial at ${at}`).toBeGreaterThanOrEqual(dial.y + dial.height);
+      expect(m.x + m.width, `- left of + at ${at}`).toBeLessThanOrEqual(p.x);
+      for (const button of [m, p]) {
+        expect(Math.abs(button.width - 44), `width at ${at}`).toBeLessThanOrEqual(0.5);
+        expect(Math.abs(button.height - 44), `height at ${at}`).toBeLessThanOrEqual(0.5);
+      }
+    }
+  });
+
+  const dialWidths = (page: Page) => card(page).locator(".nt-gauges .nt-dial-box").evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().width));
+  const noScroll = (page: Page) => page.evaluate(() => ({ vertical: document.documentElement.scrollHeight - innerHeight, horizontal: document.documentElement.scrollWidth - innerWidth }));
+  const columnsAndRows = (page: Page) =>
+    card(page).locator(".nt-gauges > *").evaluateAll((nodes) => {
+      const rects = nodes.map((node) => node.getBoundingClientRect());
+      return { count: nodes.length, columns: new Set(rects.map((rect) => Math.round(rect.x))).size, rows: new Set(rects.map((rect) => Math.round(rect.y))).size };
+    });
+  const clipped = (page: Page) =>
+    card(page).locator(".nt-gauges > *, .nt-metrics").evaluateAll((nodes) =>
+      nodes.filter((node) => node.scrollHeight > node.clientHeight + 1 || node.scrollWidth > node.clientWidth + 1).map((node) => `${node.className}: ${node.scrollWidth}x${node.scrollHeight} > ${node.clientWidth}x${node.clientHeight}`)
+    );
+
+  test("metric-dials-peso/REQ-15 at the five window sizes the page does not scroll, nothing is clipped and the four dials are equal", async ({ chat }) => {
+    scenario({ weight: 71.0 });
+    for (const size of [{ width: 1440, height: 900 }, { width: 1440, height: 780 }, { width: 1280, height: 768 }, { width: 1920, height: 1080 }, { width: 1920, height: 800 }]) {
+      await open(chat, size);
+      const at = `${size.width}x${size.height}`;
+      const scroll = await noScroll(chat);
+      expect(scroll.vertical, `vertical page scroll at ${at}`).toBeLessThanOrEqual(0);
+      expect(scroll.horizontal, `horizontal page scroll at ${at}`).toBeLessThanOrEqual(0);
+      expect(await clipped(chat), `clipped at ${at}`).toEqual([]);
+      const widths = await dialWidths(chat);
+      expect(widths).toHaveLength(4);
+      expect(Math.max(...widths) - Math.min(...widths), `dial widths ${widths} at ${at}`).toBeLessThanOrEqual(1);
+    }
+  });
+
+  test("metric-dials-peso/REQ-15 390 and 937 are 2x2, 938 is four across, with no tile scrolling or clipping and equal dials", async ({ chat }) => {
+    scenario({ weight: 71.0 });
+    for (const [size, layout] of [
+      [{ width: 390, height: 844 }, { count: 4, columns: 2, rows: 2 }],
+      [{ width: 937, height: 800 }, { count: 4, columns: 2, rows: 2 }],
+      [{ width: 938, height: 780 }, { count: 4, columns: 4, rows: 1 }]
+    ] as const) {
+      await open(chat, size);
+      const at = `${size.width}`;
+      expect(await columnsAndRows(chat), `tile grid at ${at}`).toEqual(layout);
+      expect(await clipped(chat), `clipped at ${at}`).toEqual([]);
+      expect((await noScroll(chat)).horizontal, `horizontal page scroll at ${at}`).toBeLessThanOrEqual(0);
+      const widths = await dialWidths(chat);
+      expect(Math.max(...widths) - Math.min(...widths), `dial widths ${widths} at ${at}`).toBeLessThanOrEqual(1);
+    }
+  });
+
+  test("metric-dials-peso/REQ-15 at 360 with 150.0 the readout shows in full and readout, buttons and line do not overlap", async ({ chat }) => {
+    scenario({ weight: 150.0 });
+    await open(chat, { width: 360, height: 800 });
+    await expect(readout(chat)).toHaveText("150.0");
+    const digits = tileOf(chat).locator(".nt-dial-readout .nt-dial-digits");
+    expect(await digits.evaluate((node) => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
+    const parts = {
+      readout: await box(digits),
+      minus: await box(minus(chat)),
+      plus: await box(plus(chat)),
+      line: await box(tileOf(chat).locator(".nt-dial-line")),
+      label: await box(tileOf(chat).locator(".nt-gauge-label"))
+    };
+    expect(Math.abs(parts.minus.width - 44)).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(parts.plus.width - 44)).toBeLessThanOrEqual(0.5);
+    const names = Object.keys(parts) as (keyof typeof parts)[];
+    for (const [i, a] of names.entries()) {
+      for (const b of names.slice(i + 1)) {
+        const [r, s] = [parts[a], parts[b]];
+        const apart = r.x + r.width <= s.x + 0.5 || s.x + s.width <= r.x + 0.5 || r.y + r.height <= s.y + 0.5 || s.y + s.height <= r.y + 0.5;
+        expect(apart, `${a} and ${b} overlap`).toBe(true);
+      }
+    }
+    expect(await clipped(chat)).toEqual([]);
+  });
+
+  test("metric-dials-peso/REQ-15 720x450 and 844x390 reflow to the compact grid with no horizontal scroll", async ({ chat }) => {
+    scenario({ weight: 71.0 });
+    for (const size of [{ width: 720, height: 450 }, { width: 844, height: 390 }]) {
+      await open(chat, size);
+      const at = `${size.width}x${size.height}`;
+      expect(await columnsAndRows(chat), `tile grid at ${at}`).toEqual({ count: 4, columns: 2, rows: 2 });
+      expect((await noScroll(chat)).horizontal, `horizontal page scroll at ${at}`).toBeLessThanOrEqual(0);
+      const [m, dial] = [await box(minus(chat)), await box(dialBoxOf(chat))];
+      expect(m.y, `compact placement at ${at}`).toBeGreaterThanOrEqual(dial.y + dial.height);
+    }
+  });
+});
+
+test.describe("glide @metric-dials-peso", () => {
+  /** The needle's angle sampled every frame for `ms`, started before the action that moves it. */
+  const sample = (page: Page, ms: number) =>
+    page.evaluate(
+      (duration) =>
+        new Promise<number[]>((resolve) => {
+          const turn = document.querySelector('.nt-gauges [role="slider"] .nt-dial-turn') as HTMLElement;
+          const angles: number[] = [];
+          const start = performance.now();
+          const tick = () => {
+            const m = new DOMMatrixReadOnly(getComputedStyle(turn).transform);
+            angles.push((Math.atan2(m.b, m.a) * 180) / Math.PI);
+            if (performance.now() - start < duration) requestAnimationFrame(tick);
+            else resolve(angles);
+          };
+          tick();
+        }),
+      ms
+    );
+
+  test("metric-dials-peso/REQ-22 W 80, Disminuir 70, save 68: the needle glides to the rescaled place, final after 2 s", async ({ chat }) => {
+    scenario({ weight: 80, weightDaysAgo: 0, goal: 70, direction: "lose" });
+    await open(chat);
+    await slider(chat).focus();
+    const from = await needleAngle(chat);
+    const sampling = sample(chat, 2_000);
+    const saved = savedResponse(chat);
+    for (let press = 0; press < 12; press++) await chat.keyboard.press("PageDown");
+    await saved;
+    const angles = await sampling;
+    const to = await needleAngle(chat);
+    expect(Math.abs(to - from), "the needle moved").toBeGreaterThan(1);
+    // Strictly between the angle before the rescale and the final one at some frame, and never jumping past the final angle in one frame.
+    const middle = angles.filter((angle) => Math.abs(angle - to) > 0.3 && Math.abs(angle - angles[0]) > 0.3 && (angle - angles[0]) * (angle - to) < 0);
+    expect(middle.length, `glide samples: ${angles.map((a) => a.toFixed(1)).join(" ")}`).toBeGreaterThan(0);
+  });
+
+  test.describe("reduced motion", () => {
+    test.use({ reducedMotion: "reduce" });
+    test("metric-dials-peso/REQ-22 the needle is final after one frame", async ({ chat }) => {
+      scenario({ weight: 71.0 });
+      await open(chat);
+      const from = await needleAngle(chat);
+      await plus(chat).click();
+      await chat.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      const to = await needleAngle(chat);
+      expect(Math.abs(to - from)).toBeGreaterThan(0.5);
+      await expect(slider(chat)).toHaveAttribute("aria-valuenow", "71.1");
+      const settled = await needleAngle(chat);
+      expect(Math.abs(settled - to)).toBeLessThan(0.01);
+    });
+  });
+
+  test.describe("a failed save", () => {
+    test.use({ expectedIssues: expectIssues(/PUT \/api\/daily-logs\/.* → 500/, /Failed to load resource.*500/, /\[peso\]/) });
+    test("metric-dials-peso/REQ-22 the needle glides back after a failed save", async ({ chat }) => {
+      scenario({ weight: 71.0 });
+      await chat.route("**/api/daily-logs/*", (route) => (route.request().method() === "PUT" ? route.fulfill({ status: 500, body: "{}" }) : route.continue()));
+      await open(chat);
+      await slider(chat).focus();
+      const from = await needleAngle(chat);
+      const failed = chat.waitForResponse((r) => r.url().includes("/api/daily-logs/") && r.request().method() === "PUT" && r.status() === 500);
+      const sampling = sample(chat, 2_500);
+      for (let press = 0; press < 20; press++) await chat.keyboard.press("ArrowUp");
+      await failed;
+      const angles = await sampling;
+      const peak = angles.reduce((far, angle, index) => (Math.abs(angle - from) > Math.abs(angles[far] - from) ? index : far), 0);
+      expect(Math.abs(angles[peak] - from), "the needle moved before the failure").toBeGreaterThan(1);
+      const back = angles.slice(peak + 1).filter((angle) => (angle - angles[peak]) * (angle - from) < 0 && Math.abs(angle - from) > 0.3);
+      expect(back.length, `glide back: ${angles.map((a) => a.toFixed(1)).join(" ")}`).toBeGreaterThan(0);
+      expect(Math.abs((await needleAngle(chat)) - from), "back where it started").toBeLessThan(0.5);
+      await expect(readout(chat)).toHaveText("71.0");
     });
   });
 });
