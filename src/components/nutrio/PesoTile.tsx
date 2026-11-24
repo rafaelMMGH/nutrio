@@ -16,7 +16,7 @@ type Props = {
   /** The latest goal-history row, which gives the goal's direction. */
   row: GoalRow | null;
   today: string;
-  save: (date: string, kg: number) => Promise<{ replaced_weight_kg: number | null }>;
+  save: (date: string, kg: number, keepalive?: boolean) => Promise<{ replaced_weight_kg: number | null }>;
   /** Deshacer: puts back the weight the latest save replaced; throws when the server refuses. */
   restore: (date: string, body: { today: string; weight_kg: number | null }) => Promise<void>;
 };
@@ -50,6 +50,12 @@ export function PesoTile({ weight, goal, row, today, save, restore }: Props) {
   useEffect(() => closeSavedToast, []);
   const [announcement, setAnnouncement] = useState("");
 
+  // REQ-9: the save that leaving the page forces. `flushing` is true only while that request is being started (the queue
+  // calls `save` synchronously), `quiet` makes the failure of a flushed request log without a toast: the tile is gone.
+  const flushing = useRef(false);
+  const quiet = useRef(false);
+  const gone = useRef(false);
+
   // What the dial shows: the value being turned, or the queue's (a failed save puts the confirmed one back).
   const [shown, setShown] = useState(weight);
   const [queue] = useState(() =>
@@ -57,11 +63,13 @@ export function PesoTile({ weight, goal, row, today, save, restore }: Props) {
       initial: weight,
       today: () => latest.current.today,
       save: async (kg) => {
+        const flush = flushing.current;
         try {
-          return await latest.current.save(latest.current.today, kg);
+          return await latest.current.save(latest.current.today, kg, flush);
         } catch (error) {
           // The operation only: the weight is the user's data.
-          console.error("[peso]", { op: "save-weight" }, error);
+          console.error("[peso]", { op: flush ? "flush-weight" : "save-weight" }, error);
+          quiet.current = flush;
           throw error;
         }
       },
@@ -78,7 +86,7 @@ export function PesoTile({ weight, goal, row, today, save, restore }: Props) {
         if (!state.undo) {
           offered.current = false;
           closeSavedToast();
-        } else if (!offered.current && state.confirmed !== null) {
+        } else if (!offered.current && !gone.current && state.confirmed !== null) {
           offered.current = true;
           const id = `nt-weight-saved-${++savedCount.current}`;
           savedToast.current = id;
@@ -89,12 +97,37 @@ export function PesoTile({ weight, goal, row, today, save, restore }: Props) {
           });
         }
       },
-      onError: (kind) =>
-        toast.error(kind === "save" ? "No se pudo guardar tu peso. Intenta de nuevo." : "No se pudo deshacer. Intenta de nuevo.", { id: "nt-weight-error" }),
+      onError: (kind) => {
+        if (quiet.current) {
+          quiet.current = false;
+          return;
+        }
+        toast.error(kind === "save" ? "No se pudo guardar tu peso. Intenta de nuevo." : "No se pudo deshacer. Intenta de nuevo.", { id: "nt-weight-error" });
+      },
       onAnnounce: () => setAnnounceTick((tick) => tick + 1),
     }),
   );
   const [gesture] = useState(() => createGesture({ commit: (kg) => queue.submit(kg), saved: () => queue.state.confirmed }));
+
+  // REQ-9: leaving (another page of the app, or the tab closing) sends a pending or coasting weight at once.
+  // shortcut: when a request is already in flight the flushed one waits for it and is not keepalive, so a tab closed in that window loses it; fine for a personal app.
+  useEffect(() => {
+    gone.current = false;
+    const flush = () => {
+      flushing.current = true;
+      try {
+        gesture.flush();
+      } finally {
+        flushing.current = false;
+      }
+    };
+    window.addEventListener("pagehide", flush);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      flush();
+      gone.current = true;
+    };
+  }, [gesture]);
 
   // The weight a refresh brought (another tab saved, or my own save landed): follow it while nothing of mine is turning.
   // `announceTick` runs it once more after a successful Deshacer: the restored log can land while the queue is still busy, and

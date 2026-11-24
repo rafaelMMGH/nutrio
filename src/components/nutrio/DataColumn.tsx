@@ -70,7 +70,7 @@ type MetricsProps = {
   weightGoal: number | null;
   goalRow: GoalRow | null;
   today: string;
-  onSaveWeight: (date: string, kg: number) => Promise<{ replaced_weight_kg: number | null }>;
+  onSaveWeight: (date: string, kg: number, keepalive?: boolean) => Promise<{ replaced_weight_kg: number | null }>;
   onRestoreWeight: (date: string, body: { today: string; weight_kg: number | null }) => Promise<void>;
 };
 

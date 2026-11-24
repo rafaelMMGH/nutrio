@@ -131,7 +131,7 @@ None: the single detailed story builds its pieces in order.
   - Leaving: ArrowUp, then another app page opened 200 ms later → the PUT is sent at once; leaving during a coast sends the target; a failed flush shows no toast and logs `flush-weight` without the value (REQ-9, NFR Privacy).
   - The REQ-17 and REQ-18 rows exercise the queue already wired in T014: each is shown red once by breaking it temporarily (always revert on failure; no coalescing), noted in the batch report, then restored. The leave rows are red until T020.
   - **Done** leave rows red; overlap and two-tab rows shown red by breaking, then green.
-- [ ] T020 [US1] Flush on leaving, cites REQ-9 (src/components/nutrio/PesoTile.tsx, src/components/nutrio/useDailyLogs.ts)
+- [x] T020 [US1] Flush on leaving, cites REQ-9 (src/components/nutrio/PesoTile.tsx, src/components/nutrio/useDailyLogs.ts)
   - Unmount and `pagehide` call `gesture.flush()`; that request uses `keepalive`; its failure is logged with `flush-weight` only, no toast.
   - **Done** T019 green; `npm run check` green.
 

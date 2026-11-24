@@ -8,8 +8,9 @@ import { createDaySaves } from "./day-log-saves";
 export const EMPTY_LOG: DayLog = { meals_done: [], water_glasses: 0 };
 export type ServerLog = { date: string } & DayLog;
 
-export async function send(path: string, method: string, body: unknown) {
-  const res = await fetch(path, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+// `keepalive` lets a request started while the page closes still reach the server.
+export async function send(path: string, method: string, body: unknown, keepalive = false) {
+  const res = await fetch(path, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), keepalive });
   if (!res.ok) throw new Error("Request failed");
   return res.json();
 }
@@ -60,10 +61,10 @@ export function useDailyLogs(serverLogs: ServerLog[], refresh: () => void) {
 
   // A weight is not optimistic (metric-dials-peso): the log, and with it the limits and the other readouts, change only once the
   // server confirms. It goes through the same per-date chain as the meals and throws on failure; the tile reports it.
-  const saveWeight = (date: string, kg: number): Promise<{ replaced_weight_kg: number | null }> =>
+  const saveWeight = (date: string, kg: number, keepalive = false): Promise<{ replaced_weight_kg: number | null }> =>
     tracked(() =>
       saves.run(date, async () => {
-        const { log, replaced_weight_kg } = await send(`/api/daily-logs/${date}`, "PUT", { weight_kg: kg });
+        const { log, replaced_weight_kg } = await send(`/api/daily-logs/${date}`, "PUT", { weight_kg: kg }, keepalive);
         latest.current = { ...latest.current, [date]: { ...(latest.current[date] ?? EMPTY_LOG), weight_kg: log.weight_kg } };
         setLogs(latest.current);
         return { replaced_weight_kg };
