@@ -803,7 +803,8 @@ test.describe("- / + buttons @metric-dials-peso", () => {
     await chat.clock.runFor(651);
     await chat.mouse.up();
     await expect(readout(chat)).toHaveText("71.8");
-    await chat.clock.runFor(560);
+    // The save follows the last step (at 1,000 ms) by 600 ms: nothing yet 500 ms after the release.
+    await chat.clock.runFor(500);
     expect(puts).toEqual([]);
     await expect.poll(async () => (await chat.clock.runFor(20), puts.length)).toBe(1);
     expect(puts[0].body.weight_kg).toBe(71.8);

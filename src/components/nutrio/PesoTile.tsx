@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent } from "react";
 import { toast } from "sonner";
 import { formatKg, goalDirection, type GoalRow } from "@/lib/weight-goal";
 import DetentDial from "./DetentDial";
 import { showEndLabels } from "./dial-logic";
-import { createGesture, createWeightQueue, pesoLimits, restingValue } from "./peso-logic";
+import { createGesture, createHold, createWeightQueue, pesoLimits, restingValue } from "./peso-logic";
 import { useDialSize } from "./useDialSize";
 import { WeightToast } from "./WeightToast";
 
@@ -123,9 +123,44 @@ export function PesoTile({ weight, goal, row, today, save, restore }: Props) {
   const endLength = Math.max(String(limits.min).length, String(limits.max).length);
   const value = shown ?? restingValue(limits);
 
+  // - / +: one step of a tenth, shared by a press, a hold and the keyboard. Refs, because a hold's timers outlive the render
+  // that started them. Returns false when the step reached or hit a limit, which ends a hold (REQ-8, REQ-20).
+  const turning = useRef({ value, limits });
+  turning.current = { value, limits };
+  function nudge(direction: 1 | -1) {
+    const { value: now, limits: { min, max } } = turning.current;
+    const next = (Math.round(now * 10) + direction) / 10;
+    if (next < min || next > max) return false;
+    turning.current.value = next;
+    setShown(next);
+    gesture.step(next);
+    return next > min && next < max;
+  }
+  const [holds] = useState(() => ({ minus: createHold(() => nudge(-1)), plus: createHold(() => nudge(1)) }));
+  useEffect(() => () => { holds.minus.stop(); holds.plus.stop(); }, [holds]);
+  // aria-disabled, never `disabled`: that would drop keyboard focus to <body> when a hold reaches the limit (REQ-20).
+  function stepProps(hold: typeof holds.minus, direction: 1 | -1) {
+    return {
+      type: "button" as const,
+      "aria-disabled": direction === 1 ? value >= limits.max : value <= limits.min,
+      onPointerDown: (event: PointerEvent) => event.button === 0 && hold.start(),
+      onPointerUp: hold.stop,
+      onPointerLeave: hold.stop,
+      onPointerCancel: hold.stop,
+      onBlur: hold.stop,
+      // A pointer press already stepped on pointer down; a click with no pointer (Enter, Space) is one step.
+      onClick: (event: MouseEvent) => event.detail === 0 && nudge(direction),
+      onContextMenu: (event: MouseEvent) => event.preventDefault(),
+    };
+  }
+
   return (
-    <div ref={tile} className="nt-gauge-tile nt-dial-tile" style={{ "--nt-dial-accent": "var(--nt-orange)", "--nt-dial-n": 5 } as CSSProperties}>
+    <div ref={tile} className="nt-gauge-tile nt-dial-tile nt-peso-tile" style={{ "--nt-dial-accent": "var(--nt-orange)", "--nt-dial-n": 5 } as CSSProperties}>
+      <button className="nt-peso-step nt-peso-minus" aria-label="Bajar 0.1 kg" {...stepProps(holds.minus, -1)}>
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 12h12" /></svg>
+      </button>
       <DetentDial
+        className="nt-peso-dial"
         labelledBy={labelId}
         min={limits.min}
         max={limits.max}
@@ -145,6 +180,9 @@ export function PesoTile({ weight, goal, row, today, save, restore }: Props) {
         }}
         onSettle={(kg) => gesture.settle(kg)}
       />
+      <button className="nt-peso-step nt-peso-plus" aria-label="Subir 0.1 kg" {...stepProps(holds.plus, 1)}>
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 12h12M12 6v12" /></svg>
+      </button>
       <span id={labelId} className="sr-only">Peso</span>
       <span role="status" className="sr-only">{announcement}</span>
       <span className="nt-gauge-label" aria-hidden="true">Peso (kg)</span>

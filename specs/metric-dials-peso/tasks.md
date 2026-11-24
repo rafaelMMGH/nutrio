@@ -118,7 +118,7 @@ None: the single detailed story builds its pieces in order.
   - Fit (REQ-15): at the five sizes no page scroll, no clipped card or tile, four equal dials (Peso's not shrunk by − and +); 390×844 and 937: 2×2, no tile scrolls or clips; 938: four across; 360 with W 150.0: "150.0" in full, − and + 44×44, no overlap between readout, buttons and line; 720×450 and 844×390 reflow to the compact grid with no horizontal scroll.
   - Glide (REQ-22): W 80, Disminuir 70, save 68: after about 100 ms the indicator's rotation lies strictly between the old and new angles, final after 2 s; under reduced motion final after one frame; a failed save glides back the same way.
   - **Done** `npm run test:e2e:tag -- "@metric-dials-peso"` red for these rows.
-- [ ] T018 [US1] − / + buttons and the Peso layout, cites REQ-8, REQ-13, REQ-15, REQ-19, REQ-20, REQ-22 (src/components/nutrio/PesoTile.tsx, src/components/nutrio/dashboard.css)
+- [x] T018 [US1] − / + buttons and the Peso layout, cites REQ-8, REQ-13, REQ-15, REQ-19, REQ-20, REQ-22 (src/components/nutrio/PesoTile.tsx, src/components/nutrio/dashboard.css)
   - Plan "Peso tile" − / + and layout: one `createHold` per button; `aria-disabled` at the limits with activation ignored; DOM order −, dial, + (no `tabindex`, no CSS `order`); wide (`min-width: 938px`): grid `1fr var(--nt-dial-size) 1fr`, − left and + right of the centred dial inside the reserved 64px; compact (`max-width: 937px`): a row under the dial as wide as the dial, − under its minimum end and + under its maximum end, 44×44px; existing focus rule; no class named after a Tailwind utility.
   - **Done** T017 green; T012 and T015 still green; `npm run check` green.
 
