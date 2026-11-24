@@ -1,7 +1,8 @@
 # Spec: Cooking mode
 
-**Status:** partial (implemented on `feature/cooking-mode`; the e2e test is written and waits for the user to lift the e2e freeze, D10). Gate 1 approved 2026-11-17; Gate 2 (plan) approved 2026-11-17.
-**Version:** 1.1.0 · **Branch:** feature/cooking-mode, from `alt-dashboard` · **Owner:** Rafael Martinez · **Date:** 2026-11-17
+**Lane:** full
+**Status:** implemented (e2e run 2026-11-23 once the user lifted the freeze, D10: 15 of 15 pass; the phone check in `checklists/manual.md` is still the user's). Gate 1 approved 2026-11-17; Gate 2 (plan) approved 2026-11-17.
+**Version:** 1.1 · **Branch:** feature/cooking-mode, from `alt-dashboard` · **Owner:** Rafael Martinez · **Date:** 2026-11-17
 
 > The *what* and *why* only. UI copy is quoted in Spanish (Mexico). URLs are in English (project rule, 2026-11-17).
 
@@ -35,7 +36,7 @@ Q1 to Q7 answered by the user on 2026-11-17.
 - D7 (Q7) Branch from `alt-dashboard`.
 - D8 Own page at `/recipes/<id>/cook` (English URL, project rule), without the top bar, sidebar or assistant button: back and reload work, nothing competes for the screen.
 - D9 Progress (current screen and checked ingredients) is kept in the browser for 12 hours per recipe: a reload or a locked phone must not lose the user's place. A convenience, not a record.
-- D10 The e2e freeze stays (user, 2026-11-17). The e2e test is written last and run only when the user lifts the freeze; until then the status stops at `partial` (constitution principle 1).
+- D10 The e2e freeze stayed (user, 2026-11-17) and was lifted by the user on 2026-11-23, when the e2e test was run. The e2e test is written last and run only when the user lifts the freeze; until then the status stops at `partial` (constitution principle 1).
 - D11 (default) While voice control is on, each new step is read aloud once; "repetir" reads it again. Reason: with hands busy, hearing the step is the point of voice control.
 
 ## User stories
@@ -111,7 +112,7 @@ As a user, I want one step per screen in large type so that I can read it from a
 
 ## Progress
 
-- [x] US1 (P1) · [x] US2 (P1) · [x] US3 (P1) · [x] US4 (P2) · [x] US5 (P2) · [x] US6 (P2): built and checked in a browser with unit tests; e2e written, not run (freeze); phone check pending (`checklists/manual.md`).
+- [x] US1 (P1) · [x] US2 (P1) · [x] US3 (P1) · [x] US4 (P2) · [x] US5 (P2) · [x] US6 (P2): built and checked in a browser with unit tests; e2e run and green (freeze lifted 2026-11-23); phone check pending (user) (`checklists/manual.md`).
 
 ## Change log
 
