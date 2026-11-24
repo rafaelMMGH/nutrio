@@ -111,16 +111,7 @@ const sharedUi: SharedUi[] = [
       return ".nt-profile-menu";
     }
   },
-  {
-    name: "weight popover",
-    path: "/",
-    sweep: true,
-    open: async (page) => {
-      await page.getByRole("button", { name: "Registrar peso y meta" }).click();
-      await expect(page.locator(".home-popover")).toBeVisible();
-      return ".home-popover";
-    }
-  },
+  // metric-dials-peso/REQ-1: the "weight popover" entry is gone with the popover; the Peso dial opens nothing.
   {
     name: "schedule editing with native time inputs",
     path: "/",

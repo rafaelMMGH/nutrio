@@ -722,11 +722,11 @@ test("Métricas: title without a range, four tabs, four tiles in order, no order
   await expect(card).not.toContainText(/Orders|semanal/i);
   const tiles = card.locator(".nt-gauges > *");
   await expect(tiles).toHaveCount(4);
-  // Adherencia, Calorías and Proteína are meters named by their tile (REQ-43); Peso keeps its gauge tile until US3.
+  // Adherencia, Calorías and Proteína are meters named by their tile (REQ-43); Peso is a slider named "Peso" (metric-dials-peso).
   const meters = ["Adherencia", "Calorías", "Proteína"];
   for (const [index, name] of meters.entries()) await expect(tiles.nth(index).getByRole("meter", { name, exact: true })).toHaveCount(1);
   await expect(card.getByRole("meter")).toHaveCount(3);
-  await expect(tiles.nth(3).locator(".nt-gauge-label")).toHaveText(/^Peso\b/);
+  await expect(tiles.nth(3).getByRole("slider", { name: "Peso", exact: true })).toHaveCount(1);
   // What each meter reads, by aria-valuetext: with data or "Sin datos", units kept (REQ-43).
   const valueText = /^(Sin datos|\d+%, \d+ de \d+ comidas?)$/;
   const estimate = (unit: string) => new RegExp(`^(Sin datos|≈ [\\d,]+ ${unit}, meta [\\d,]+ ${unit})$`);
@@ -737,24 +737,26 @@ test("Métricas: title without a range, four tabs, four tiles in order, no order
     expect(reads[0], `Adherencia in ${tab}`).toMatch(valueText);
     expect(reads[1], `Calorías in ${tab}`).toMatch(estimate("kcal"));
     expect(reads[2], `Proteína in ${tab}`).toMatch(estimate("g"));
-    for (const value of await tiles.nth(3).locator(".nt-gauge-value").allTextContents()) expect(value).toMatch(/^(—|\d+%)$/);
+    // Peso does not depend on the tab: its readout is a dash or one decimal.
+    for (const value of await tiles.nth(3).locator(".nt-dial-readout").allTextContents()) expect(value).toMatch(/^(—|\d+\.\d)$/);
   }
 });
 
-test("Peso gauge opens the weight editor and saves today's weight", async ({ page }) => {
+test("Peso dial saves today's weight, with no dialog and no goal request", async ({ page }) => {
+  // metric-dials-peso/REQ-1, REQ-9, REQ-10: turning the dial replaces the old modal; a weight save never calls /api/goals (metric-dials-goal/REQ-7).
+  const hadRow = count(`select count(*) from daily_logs where date = '${TODAY}'`) > 0;
   const previous = sql(`select weight_kg from daily_logs where date = '${TODAY}'`);
-  await page.locator("button.nt-gauge-tile").click();
-  const dialog = page.getByRole("dialog");
-  // metric-dials-goal/REQ-7: the goal is set in Configuración only, so the dialog has no "Meta (kg)" and saving a weight never calls /api/goals.
-  await expect(dialog.getByLabel("Meta (kg)")).toHaveCount(0);
   const goalCalls: string[] = [];
   page.on("request", (request) => request.url().includes("/api/goals") && goalCalls.push(request.url()));
-  await dialog.getByLabel("Peso de hoy (kg)").fill("71.5");
-  await Promise.all([page.waitForResponse((r) => r.url().includes("/api/daily-logs/") && r.status() < 400), dialog.getByRole("button", { name: "Guardar" }).click()]);
-  await expect(page.locator("button.nt-gauge-tile .nt-gauge-label")).toHaveText("Peso (71.5 kg)");
-  expect(Number(sql(`select weight_kg from daily_logs where date = '${TODAY}'`))).toBe(71.5);
+  const knob = page.locator(".nt-metrics").getByRole("slider", { name: "Peso", exact: true });
+  await knob.focus();
+  await Promise.all([page.waitForResponse((r) => r.url().includes("/api/daily-logs/") && r.request().method() === "PUT" && r.status() < 400), page.keyboard.press("ArrowUp")]);
+  const shown = await knob.getAttribute("aria-valuenow");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(Number(sql(`select weight_kg from daily_logs where date = '${TODAY}'`))).toBe(Number(shown));
   expect(goalCalls).toEqual([]);
-  sql(`update daily_logs set weight_kg = ${previous || "null"} where date = '${TODAY}'`);
+  // Put the day back: a row the save created goes away, so the other tests see the same adherence data.
+  sql(hadRow ? `update daily_logs set weight_kg = ${previous || "null"} where date = '${TODAY}'` : `delete from daily_logs where date = '${TODAY}'`);
 });
 
 test("Comidas de hoy replaces the static yellow card; the old dashboard is gone; the assistant still opens", async ({ page }) => {
@@ -804,9 +806,9 @@ for (const size of [{ width: 1440, height: 900 }, { width: 1440, height: 780 }, 
     const [fab, sky, prep] = await Promise.all([".assistant-fab", ".nt-comp", ".nt-prep"].map(async (selector) => (await page.locator(selector).boundingBox())!));
     expect(sky.y + sky.height).toBeLessThanOrEqual(fab.y);
     expect(prep.y + prep.height).toBeLessThanOrEqual(size.height);
-    // The three dials are the same size (REQ-9); Peso keeps its gauge until US3.
+    // The four dials are the same size (metric-dials-peso/REQ-15).
     const dials = await page.locator(".nt-metrics .nt-dial-box").evaluateAll((nodes) => nodes.map((node) => [node.getBoundingClientRect().width, node.getBoundingClientRect().height]));
-    expect(dials, "three dial boxes").toHaveLength(3);
+    expect(dials, "four dial boxes").toHaveLength(4);
     for (const [width, height] of dials) {
       expect(width).toBeCloseTo(dials[0][0], 0);
       expect(height).toBeCloseTo(width, 0);
@@ -1071,13 +1073,13 @@ test("empty state: a day without a plan shows the message and a link to Planes",
     await expect(page.locator(".nt-kpi").first().locator(".nt-roll-dash")).toHaveCount(0);
     await expect(page.locator(".nt-kpi-context").first()).toHaveText("Empieza hoy");
     await expect(streakPhrase(page)).toHaveText("Racha, 0 días, Empieza hoy");
-    // No plan means no meals and no targets: every dial reads "—" and "Sin datos" (metric-dials REQ-6, REQ-43); Peso keeps its gauge.
+    // No plan means no meals and no targets: every dial reads "—" and "Sin datos" (metric-dials REQ-6, REQ-43); Peso is a slider whose weight does not depend on the plan.
     for (const name of ["Adherencia", "Calorías", "Proteína"]) {
       const dial = page.locator(".nt-metrics").getByRole("meter", { name, exact: true });
       await expect(dial).toHaveAttribute("aria-valuetext", "Sin datos");
       await expect(dial.locator(".nt-dial-readout")).toHaveText("—");
     }
-    for (const value of await page.locator(".nt-gauge-value").allTextContents()) expect(value).toMatch(/^(—|\d+%)$/);
+    await expect(page.locator(".nt-metrics").getByRole("slider", { name: "Peso", exact: true }).locator(".nt-dial-readout")).toHaveText(/^(—|\d+\.\d)$/);
     await page.screenshot({ path: `${SHOTS}/dashboard-empty-1440x900.png` });
   } finally {
     sql(`update plans set status = 'active' where id in (${active.split("\n").map((id) => `'${id}'`).join(",")})`);

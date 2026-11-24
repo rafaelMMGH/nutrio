@@ -247,3 +247,26 @@ test("REQ-25c: a request that carried another meal's optimistic mark confirms it
   assert.ok(logs[DAY].meals_done.includes("b"));
   assert.equal(errors.length, 0);
 });
+
+test("metric-dials-peso/REQ-10 a task passed to run waits for the meal request in flight for that date, and not for another date", async () => {
+  const { calls, saves, tick } = setup();
+  const meal = saves.setMeal(DAY, "a", true);
+  await tick();
+  assert.equal(calls.length, 1);
+  const order: string[] = [];
+  const weight = saves.run(DAY, async () => {
+    order.push("weight");
+    return 71.5;
+  });
+  const other = saves.run("2026-11-19", async () => {
+    order.push("other");
+    return 1;
+  });
+  assert.equal(await other, 1);
+  await tick();
+  assert.deepEqual(order, ["other"]);
+  calls[0].resolve();
+  await meal;
+  assert.equal(await weight, 71.5);
+  assert.deepEqual(order, ["other", "weight"]);
+});

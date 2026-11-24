@@ -26,7 +26,6 @@ test("week: adherence counts only plan slots, over the days elapsed", () => {
   assert.equal(m.calories.kcal, Math.round(2000 * (5 / 24)));
   assert.equal(m.protein.grams, Math.round(100 * (5 / 24)));
   assert.equal(m.weight.current, 75);
-  assert.equal(m.weight.ratio, 0.5);
 });
 
 test("month and all use their own ranges", () => {
@@ -39,21 +38,24 @@ test("no data in the period gives nulls", () => {
   const m = dashboardMetrics({ ...base, logs: [logs[0]], period: "week" });
   assert.equal(m.adherence.ratio, null);
   assert.equal(m.calories.ratio, null);
-  assert.equal(m.weight.current, null);
-  assert.equal(m.weight.ratio, null);
+  // metric-dials-peso/REQ-2: the weight does not depend on the period, so it is still the latest one.
+  assert.equal(m.weight.current, 80);
 });
 
 test("missing goals give nulls but keep the current weight", () => {
   const m = dashboardMetrics({ ...base, logs, period: "week", kcalGoal: null, weightGoal: null });
   assert.equal(m.calories.ratio, null);
   assert.equal(m.protein.ratio, null);
-  assert.equal(m.weight.ratio, null);
   assert.equal(m.weight.current, 75);
 });
 
-test("weight moving away from the goal clamps at 0", () => {
-  const m = dashboardMetrics({ ...base, logs: [{ date: "2026-11-09", meals_done: [], weight_kg: 80 }, { date: "2026-11-13", meals_done: [], weight_kg: 82 }], period: "week" });
-  assert.equal(m.weight.ratio, 0);
+test("metric-dials-peso/REQ-2 Peso uses the latest weight whatever the tab", () => {
+  const old = [{ date: "2026-11-01", meals_done: [], weight_kg: 72.0 }, { date: "2026-11-12", meals_done: ["a"] }];
+  for (const period of ["week", "month", "year", "all"] as const) {
+    assert.equal(dashboardMetrics({ ...base, logs: old, period }).weight.current, 72.0, period);
+  }
+  // A weight dated after today is not the latest weight of today.
+  assert.equal(dashboardMetrics({ ...base, logs: [...old, { date: "2026-11-20", meals_done: [], weight_kg: 90 }], period: "week" }).weight.current, 72.0);
 });
 
 test("rating is stable and within 4.5–5.0; prep time grows with ingredients", () => {

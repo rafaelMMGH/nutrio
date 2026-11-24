@@ -516,20 +516,7 @@ test.describe("REQ-22: desktop is non-modal", () => {
     await expect(ui.fab).toBeFocused();
   });
 
-  test("Escape closes the dashboard weight popover first and leaves the panel open", async ({ chat }) => {
-    await chat.goto("/");
-    const ui = await openSheet(chat);
-    await chat.getByRole("button", { name: "Registrar peso y meta" }).click();
-    const popover = chat.getByRole("dialog", { name: "Peso y meta" });
-    await expect(popover).toBeVisible();
-    await chat.keyboard.press("Escape");
-    await expect(popover).toBeHidden();
-    // aria-expanded flips with the state: the panel's own 180 ms close transition would keep it "visible" for a moment.
-    await expect(ui.fab).toHaveAttribute("aria-expanded", "true");
-    await expect(ui.panel).toBeVisible();
-    await chat.keyboard.press("Escape");
-    await expect(ui.panel).toBeHidden();
-  });
+  // metric-dials-peso/REQ-1: the weight popover is gone (the Peso dial replaced it), so there is no popover whose Escape to test.
 
   test("Escape closes the ingredient suggestions first; without a list it closes the panel", async ({ chat }) => {
     seedRecipes([{ name: "Receta de sugerencias", ingredients: [{ name: "Aguacate" }] }]);

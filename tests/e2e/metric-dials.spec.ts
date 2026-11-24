@@ -8,7 +8,7 @@ import { contrast, effectiveBackground, seedTheme, toRgb, type Theme } from "./t
 // The three read-only metric dials of the Métricas card (specs/metric-dials, US1: REQ-1 to REQ-9, REQ-43 to REQ-45),
 // written before the tiles render them. Option (c) of plan "Chosen (T006)": the number without its unit inside the
 // knob ("78%", "≈ 1,445"), the unit on the line under the dial ("meta 1,850 kcal"), aria-valuetext keeps the units.
-// Peso keeps its GaugeTile and modal in this batch, so these tests never assert on it beyond "it is still there".
+// Peso is a slider since metric-dials-peso, so these tests assert on it only where they say so.
 // Real UI, real routes, real Postgres (the e2e copy); every test sets its data by SQL and the afterEach puts it back.
 
 const dayKey = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
@@ -196,19 +196,19 @@ test("REQ-2, REQ-43: Adherencia, Calorías and Proteína are meters, not sliders
     expect(await dial.getAttribute("tabindex"), `${name} tabindex`).toBeNull();
   }
 
-  // Tab through the card from the active tab: focus lands on the tabs and on Peso's button, never on a dial.
+  // Tab through the card from the active tab: focus lands on the tabs and on Peso's slider, never on a read-only meter (metric-dials-peso/REQ-19).
   await tab(page, "week").focus();
   const stops: string[] = [];
   for (let press = 0; press < 8; press++) {
     await page.keyboard.press("Tab");
     const stop = await page.evaluate(() => {
       const el = document.activeElement;
-      return { inCard: !!el?.closest(".nt-metrics"), dial: !!el?.closest(".nt-dial-knob, [role=meter]"), text: (el?.getAttribute("aria-label") ?? el?.textContent ?? "").slice(0, 30) };
+      return { inCard: !!el?.closest(".nt-metrics"), dial: !!el?.closest("[role=meter]"), slider: el?.getAttribute("role") === "slider", text: (el?.getAttribute("aria-label") ?? el?.textContent ?? "").slice(0, 30) };
     });
     expect(stop.dial, `Tab press ${press + 1} landed on a dial (${stop.text})`).toBe(false);
-    if (stop.inCard) stops.push(stop.text);
+    if (stop.slider) stops.push("Peso");
   }
-  expect(stops.some((text) => text.startsWith("Peso")), `Peso's button is reached (${stops.join(" | ")})`).toBe(true);
+  expect(stops, "the Peso slider is reached").toContain("Peso");
 });
 
 test("REQ-2: drag, click and wheel change nothing, send no request, and the dial keeps full strength", async ({ page }) => {

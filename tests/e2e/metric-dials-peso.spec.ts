@@ -1,6 +1,7 @@
-import type { APIRequestContext } from "@playwright/test";
+import type { APIRequestContext, Locator, Page } from "@playwright/test";
 import { sql } from "./database";
-import { chatUserId, createChatUser, deleteChatUser, expect, seedLogs, test } from "./assistant-helpers";
+import { chatUserId, clearGoalRows, createChatUser, deleteChatUser, expect, seedLogs, setGoalRow, setGoals, test } from "./assistant-helpers";
+import { expectIssues } from "./fixtures";
 
 // specs/metric-dials-peso: the weight API (limits, the replaced weight, the verified Deshacer restore). The spec file runs
 // as its own user (assistant-helpers), so nothing here touches the main user's logs.
@@ -26,7 +27,11 @@ test.beforeAll(() => {
   createChatUser("metric-dials-peso");
 });
 test.afterAll(() => deleteChatUser());
-test.afterEach(() => seedLogs([]));
+test.afterEach(() => {
+  seedLogs([]);
+  clearGoalRows();
+  setGoals({ weight: null });
+});
 
 test.describe("API @metric-dials-peso", () => {
   const put = (request: APIRequestContext, data: unknown) => request.put(`/api/daily-logs/${TODAY}`, { data });
@@ -128,5 +133,316 @@ test.describe("API @metric-dials-peso", () => {
     await put(chatContext.request, { weight_kg: 71.5 });
     expect((await restore(chatContext.request, null)).status()).toBe(200);
     expect(row()).toMatchObject({ weight: null });
+  });
+});
+
+/* ---------- The Peso dial (US1: REQ-1 to REQ-7, REQ-9, REQ-10, REQ-12, REQ-15, REQ-19) ---------- */
+
+// The page runs as the spec file's own user, who has no plan: Peso does not depend on one (REQ-2).
+const dayKey = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+const daysAgo = (days: number) => {
+  const now = new Date();
+  return dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - days));
+};
+const LOCAL_TODAY = daysAgo(0);
+
+type Scenario = { weight?: number | null; goal?: number; direction?: "gain" | "lose"; weightDaysAgo?: number };
+/** The weight history and the goal as the page will read them; `direction` left out means a goal with no history row (inferred). */
+function scenario({ weight = null, goal, direction, weightDaysAgo = 1 }: Scenario) {
+  seedLogs(weight === null ? [] : [{ date: daysAgo(weightDaysAgo), weight_kg: weight }]);
+  if (goal === undefined) return;
+  setGoals({ weight: goal });
+  if (direction) {
+    const now = new Date();
+    setGoalRow({ year: now.getFullYear(), month: now.getMonth() + 1, goal_kg: goal, direction });
+  }
+}
+
+const card = (page: Page) => page.locator(".nt-metrics");
+const slider = (page: Page) => card(page).getByRole("slider", { name: "Peso", exact: true });
+const tileOf = (page: Page) => card(page).locator(".nt-gauges > *").filter({ has: slider(page) });
+const readout = (page: Page) => tileOf(page).locator(".nt-dial-readout");
+
+async function open(page: Page, size?: { width: number; height: number }) {
+  if (size) await page.setViewportSize(size);
+  await page.goto("/");
+  await expect(page.locator(".nt-dash h1")).toHaveText("Dashboard");
+  await page.waitForLoadState("networkidle");
+  await expect(slider(page)).toBeVisible();
+}
+
+/** The page clock is installed before the page loads and paused after it, so the test decides how much time passes. */
+async function openOnClock(page: Page) {
+  await page.clock.install({ time: new Date() });
+  await open(page);
+  await page.clock.pauseAt(new Date(Date.now() + 1_000));
+}
+
+/** The weight PUTs the page sends, in order. */
+function trackPuts(page: Page) {
+  const puts: { date: string; body: { weight_kg?: number | null } }[] = [];
+  page.on("request", (request) => {
+    if (request.method() === "PUT" && request.url().includes("/api/daily-logs/")) puts.push({ date: request.url().split("/").pop()!, body: request.postDataJSON() });
+  });
+  return puts;
+}
+
+const savedResponse = (page: Page) => page.waitForResponse((r) => r.url().includes("/api/daily-logs/") && r.request().method() === "PUT" && r.status() < 400);
+const storedToday = () => sql(`select weight_kg from daily_logs where user_id = ${lit(chatUserId())} and date = ${lit(LOCAL_TODAY)}::date`);
+const todayRows = () => Number(sql(`select count(*) from daily_logs where user_id = ${lit(chatUserId())} and date = ${lit(LOCAL_TODAY)}::date`));
+const attr = (locator: Locator, name: string) => locator.getAttribute(name).then(Number);
+
+/** Turns the knob by `degrees` clockwise (the dial sweeps 270°) with a mouse drag; `hold` waits so the release is a placement, not a flick. */
+async function drag(page: Page, degrees: number, { hold = true, release = true }: { hold?: boolean; release?: boolean } = {}) {
+  const box = (await slider(page).boundingBox())!;
+  const [cx, cy, radius] = [box.x + box.width / 2, box.y + box.height / 2, box.width * 0.35];
+  await page.mouse.move(cx, cy - radius);
+  await page.mouse.down();
+  const steps = Math.max(2, Math.ceil(Math.abs(degrees) / 6));
+  for (let step = 1; step <= steps; step++) {
+    const angle = (degrees * step * Math.PI) / (180 * steps);
+    await page.mouse.move(cx + radius * Math.sin(angle), cy - radius * Math.cos(angle));
+  }
+  if (hold) await page.waitForTimeout(150);
+  if (release) await page.mouse.up();
+}
+/** Degrees of needle travel for `kg` on a scale of `span` kg. */
+const degreesFor = (kg: number, span: number) => (270 * kg) / span;
+
+test.describe("Peso dial @metric-dials-peso", () => {
+  test("metric-dials-peso/REQ-1 clicking or pressing Enter on the Peso tile opens no dialog and sends nothing", async ({ chat }) => {
+    scenario({ weight: 71.0 });
+    await open(chat);
+    const puts = trackPuts(chat);
+    await tileOf(chat).click({ position: { x: 4, y: 4 } });
+    await slider(chat).focus();
+    await chat.keyboard.press("Enter");
+    await expect(chat.getByRole("dialog")).toHaveCount(0);
+    await expect(chat.getByRole("button", { name: /Registrar peso/ })).toHaveCount(0);
+    await chat.waitForTimeout(800);
+    expect(puts).toEqual([]);
+  });
+
+  test("metric-dials-peso/REQ-2 the latest weight shows on every tab, however old", async ({ chat }) => {
+    scenario({ weight: 72.0, weightDaysAgo: 10 });
+    await open(chat);
+    for (const tab of ["Semana", "Mes", "Año", "Histórico", "Semana"]) {
+      await card(chat).getByRole("tab", { name: tab, exact: true }).click();
+      await expect(card(chat).getByRole("tab", { name: tab, exact: true })).toHaveAttribute("aria-selected", "true");
+      await expect(readout(chat)).toHaveText("72.0");
+      await expect(slider(chat)).toHaveAttribute("aria-valuetext", "72.0 kg");
+    }
+  });
+
+  test("metric-dials-peso/REQ-3 before the first weight the readout is a dash and the needle rests at 50, inside the limits", async ({ chat }) => {
+    scenario({});
+    await open(chat);
+    await expect(readout(chat)).toHaveText("—");
+    await expect(slider(chat)).toHaveAttribute("aria-valuetext", "Sin registro de peso");
+    await expect(slider(chat)).toHaveAttribute("aria-valuenow", "50");
+    scenario({ goal: 70, direction: "lose" });
+    await open(chat);
+    await expect(slider(chat)).toHaveAttribute("aria-valuenow", "65");
+    scenario({ goal: 40, direction: "gain" });
+    await open(chat);
+    await expect(slider(chat)).toHaveAttribute("aria-valuenow", "45");
+    await expect(readout(chat)).toHaveText("—");
+  });
+
+  test("metric-dials-peso/REQ-4 the limits follow the weight, the goal and its direction (also an inferred one)", async ({ chat }) => {
+    for (const [name, data, min, max] of [
+      ["W 74.5, no goal", { weight: 74.5 }, 69.5, 79.5],
+      ["Aumentar 80, W 82", { weight: 82, goal: 80, direction: "gain" }, 77, 87],
+      ["Disminuir 70, W 68", { weight: 68, goal: 70, direction: "lose" }, 63, 73],
+      ["a goal of 70 with no history row, W 74.5 (inferred: lose)", { weight: 74.5, goal: 70 }, 65, 79.5]
+    ] as const) {
+      scenario(data as Scenario);
+      await open(chat);
+      await expect(slider(chat), name).toHaveAttribute("aria-valuemin", String(min));
+      await expect(slider(chat), name).toHaveAttribute("aria-valuemax", String(max));
+      clearGoalRows();
+      setGoals({ weight: null });
+    }
+  });
+
+  test("metric-dials-peso/REQ-6 a stored weight outside 30-150 shows its real number and the needle rests at the nearest end", async ({ chat }) => {
+    scenario({ weight: 28.0 });
+    await open(chat);
+    await expect(readout(chat)).toHaveText("28.0");
+    await expect(slider(chat)).toHaveAttribute("aria-valuemin", "30");
+    await expect(slider(chat)).toHaveAttribute("aria-valuemax", "35");
+    await expect(slider(chat)).toHaveAttribute("aria-valuenow", "30");
+    scenario({ weight: 160.5 });
+    await open(chat);
+    await expect(readout(chat)).toHaveText("160.5");
+    await expect(slider(chat)).toHaveAttribute("aria-valuemin", "145");
+    await expect(slider(chat)).toHaveAttribute("aria-valuemax", "150");
+    await expect(slider(chat)).toHaveAttribute("aria-valuenow", "150");
+  });
+
+  test("metric-dials-peso/REQ-7 keys step 0.1, pages a tenth of the scale, Home and End the limits; the wheel turns only a focused knob", async ({ chat }) => {
+    scenario({ weight: 71.0 });
+    await openOnClock(chat);
+    const knob = slider(chat);
+    await knob.focus();
+    for (let press = 0; press < 5; press++) await chat.keyboard.press("ArrowUp");
+    await expect(knob).toHaveAttribute("aria-valuenow", "71.5");
+    for (let press = 0; press < 5; press++) await chat.keyboard.press("ArrowDown");
+    await expect(knob).toHaveAttribute("aria-valuenow", "71");
+    await chat.keyboard.press("PageUp");
+    await expect(knob).toHaveAttribute("aria-valuenow", "72");
+    await chat.keyboard.press("PageDown");
+    await chat.keyboard.press("PageDown");
+    await expect(knob).toHaveAttribute("aria-valuenow", "70");
+    await chat.keyboard.press("Home");
+    await expect(knob).toHaveAttribute("aria-valuenow", "66");
+    await chat.keyboard.press("End");
+    await expect(knob).toHaveAttribute("aria-valuenow", "76");
+    await chat.keyboard.press("Home");
+    await chat.keyboard.press("PageUp");
+    await expect(knob).toHaveAttribute("aria-valuenow", "67");
+
+    // The wheel: nothing while the pointer is over an unfocused knob, a step once it has focus.
+    await chat.evaluate(() => (document.activeElement as HTMLElement).blur());
+    const box = (await knob.boundingBox())!;
+    await chat.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await chat.mouse.wheel(0, -40);
+    await expect(knob).toHaveAttribute("aria-valuenow", "67");
+    await knob.focus();
+    await chat.mouse.wheel(0, -40);
+    await expect(knob).toHaveAttribute("aria-valuenow", "67.1");
+  });
+
+  test("metric-dials-peso/REQ-7 a double-click on the knob changes and saves nothing", async ({ chat }) => {
+    scenario({ weight: 71.0 });
+    await open(chat);
+    const puts = trackPuts(chat);
+    await slider(chat).dblclick();
+    await chat.waitForTimeout(900);
+    await expect(readout(chat)).toHaveText("71.0");
+    expect(puts).toEqual([]);
+  });
+
+  test("@smoke metric-dials-peso/REQ-9 dragging 71.0 to 71.5 and releasing sends exactly one save of 71.5", async ({ chat }) => {
+    scenario({ weight: 71.0 });
+    await open(chat);
+    const puts = trackPuts(chat);
+    await Promise.all([savedResponse(chat), drag(chat, degreesFor(0.5, 10))]);
+    await expect(slider(chat)).toHaveAttribute("aria-valuenow", "71.5");
+    await chat.waitForTimeout(900);
+    expect(puts.map((put) => put.body.weight_kg)).toEqual([71.5]);
+    expect(puts[0].date).toBe(LOCAL_TODAY);
+    expect(Number(storedToday())).toBe(71.5);
+  });
+
+  test("metric-dials-peso/REQ-9 a flick sends nothing at release and one save when the needle settles", async ({ chat }) => {
+    scenario({ weight: 71.0 });
+    await open(chat);
+    const puts = trackPuts(chat);
+    await drag(chat, degreesFor(1, 10), { hold: false });
+    expect(puts, "nothing at release").toEqual([]);
+    await expect.poll(() => puts.length, { timeout: 8_000 }).toBe(1);
+    await chat.waitForTimeout(900);
+    expect(puts, "one save for the whole flick").toHaveLength(1);
+    expect(puts[0].body.weight_kg).toBe(Number(await slider(chat).getAttribute("aria-valuenow")));
+  });
+
+  test("metric-dials-peso/REQ-9 keys at 0, 500 and 1,000 ms save once, 600 ms after the last", async ({ chat }) => {
+    scenario({ weight: 71.0 });
+    await openOnClock(chat);
+    const puts = trackPuts(chat);
+    await slider(chat).focus();
+    await chat.keyboard.press("ArrowUp");
+    await chat.clock.runFor(500);
+    await chat.keyboard.press("ArrowUp");
+    await chat.clock.runFor(500);
+    await chat.keyboard.press("ArrowUp");
+    await chat.clock.runFor(599);
+    expect(puts).toEqual([]);
+    await chat.clock.runFor(2);
+    await expect.poll(() => puts.length).toBe(1);
+    expect(puts[0].body.weight_kg).toBe(71.3);
+  });
+
+  test("metric-dials-peso/REQ-9 a release at the saved value saves nothing", async ({ chat }) => {
+    scenario({ weight: 71.0 });
+    await open(chat);
+    const puts = trackPuts(chat);
+    await drag(chat, degreesFor(0.5, 10), { release: false });
+    await expect(slider(chat)).toHaveAttribute("aria-valuenow", "71.5");
+    const box = (await slider(chat).boundingBox())!;
+    const [cx, cy, radius] = [box.x + box.width / 2, box.y + box.height / 2, box.width * 0.35];
+    await chat.mouse.move(cx, cy - radius, { steps: 4 });
+    await chat.waitForTimeout(150);
+    await chat.mouse.up();
+    await expect(slider(chat)).toHaveAttribute("aria-valuenow", "71");
+    await chat.waitForTimeout(1_000);
+    expect(puts).toEqual([]);
+  });
+
+  test("metric-dials-peso/REQ-10 saving 71.5 and then 71.2 leaves one record for today holding 71.2", async ({ chat }) => {
+    scenario({ weight: 71.0 });
+    await open(chat);
+    const knob = slider(chat);
+    await knob.focus();
+    for (let press = 0; press < 5; press++) await chat.keyboard.press("ArrowUp");
+    await savedResponse(chat);
+    await expect.poll(storedToday).toBe("71.5");
+    for (let press = 0; press < 3; press++) await chat.keyboard.press("ArrowDown");
+    await savedResponse(chat);
+    await expect.poll(storedToday).toBe("71.2");
+    expect(todayRows()).toBe(1);
+  });
+
+  test("metric-dials-peso/REQ-5 the limits stay during a turn and follow the new weight after the save", async ({ chat }) => {
+    scenario({ weight: 80, goal: 70, direction: "lose" });
+    await open(chat);
+    await expect(slider(chat)).toHaveAttribute("aria-valuemin", "65");
+    await expect(slider(chat)).toHaveAttribute("aria-valuemax", "85");
+    await drag(chat, -degreesFor(12, 20), { release: false });
+    await expect(slider(chat)).toHaveAttribute("aria-valuenow", "68");
+    expect([await attr(slider(chat), "aria-valuemin"), await attr(slider(chat), "aria-valuemax")], "during the drag").toEqual([65, 85]);
+    await Promise.all([savedResponse(chat), chat.mouse.up()]);
+    await expect(slider(chat)).toHaveAttribute("aria-valuemin", "63");
+    await expect(slider(chat)).toHaveAttribute("aria-valuemax", "73");
+    await expect(readout(chat)).toHaveText("68.0");
+  });
+
+  test.describe("a failed save", () => {
+    test.use({ expectedIssues: expectIssues(/PUT \/api\/daily-logs\/.* → 500/, /Failed to load resource.*500/, /\[peso\]/) });
+
+    test("@smoke metric-dials-peso/REQ-12 returns the dial to 71.0, says so, keeps the limits and logs the operation without the weight", async ({ chat }) => {
+      scenario({ weight: 71.0 });
+      await open(chat);
+      const logged: string[] = [];
+      chat.on("console", (message) => message.type() === "error" && logged.push(message.text()));
+      await chat.route("**/api/daily-logs/*", (route) => (route.request().method() === "PUT" ? route.fulfill({ status: 500, body: "{}" }) : route.continue()));
+      await drag(chat, degreesFor(0.5, 10));
+      await expect(chat.getByText("No se pudo guardar tu peso. Intenta de nuevo.")).toBeVisible();
+      await expect(slider(chat)).toHaveAttribute("aria-valuenow", "71");
+      await expect(readout(chat)).toHaveText("71.0");
+      expect([await attr(slider(chat), "aria-valuemin"), await attr(slider(chat), "aria-valuemax")]).toEqual([66, 76]);
+      const peso = logged.filter((line) => line.includes("[peso]"));
+      expect(peso.some((line) => line.includes("save-weight")), `logged: ${logged.join(" | ")}`).toBe(true);
+      expect(peso.join(" ")).not.toContain("71.5");
+      expect(storedToday()).toBe("");
+    });
+  });
+
+  test("metric-dials-peso/REQ-19 Tab from the period tabs reaches the Peso slider; the read-only dials take no focus", async ({ chat }) => {
+    scenario({ weight: 71.0 });
+    await open(chat);
+    await card(chat).getByRole("tab", { selected: true }).focus();
+    const reached: string[] = [];
+    for (let press = 0; press < 4 && !reached.includes("slider"); press++) {
+      await chat.keyboard.press("Tab");
+      reached.push(await chat.evaluate(() => document.activeElement?.getAttribute("role") ?? document.activeElement?.tagName ?? ""));
+    }
+    expect(reached).toContain("slider");
+    expect(reached).not.toContain("meter");
+    await expect(slider(chat)).toBeFocused();
+    await expect(slider(chat)).toHaveAttribute("aria-valuemin");
+    await expect(slider(chat)).toHaveAttribute("aria-valuemax");
+    await expect(slider(chat)).toHaveAttribute("aria-valuenow");
   });
 });

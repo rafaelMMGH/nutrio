@@ -415,14 +415,13 @@ test("Hero selection is unchanged: the active dot re-announces and a stale selec
   await expect(hero(page)).toHaveText("Beta");
   sql("update meal_types set deleted_at = now() where id = 'e2e-tl-1'");
   insertMeal({ name: "Delta", time: "21:00" }, 3);
-  const saveWeight = async (kg: string) => {
-    await page.locator("button.nt-gauge-tile").click();
-    const dialog = page.getByRole("dialog");
-    await dialog.getByLabel("Peso de hoy (kg)").fill(kg);
-    await Promise.all([page.waitForResponse((r) => r.url().includes("/api/daily-logs/") && r.status() < 400), dialog.getByRole("button", { name: "Guardar" }).click()]);
-    await expect(dialog).toBeHidden();
+  // A weight save runs the refresh these tests are about; the dial replaced the modal (metric-dials-peso/REQ-1), so ArrowUp turns it.
+  const saveWeight = async () => {
+    const knob = page.locator(".nt-metrics").getByRole("slider", { name: "Peso", exact: true });
+    await knob.focus();
+    await Promise.all([page.waitForResponse((r) => r.url().includes("/api/daily-logs/") && r.request().method() === "PUT" && r.status() < 400), page.keyboard.press("ArrowUp")]);
   };
-  await saveWeight("71.5");
+  await saveWeight();
   await expect(hero(page)).toHaveText("Gama");
   await expect(dots(page)).toHaveCount(3);
   await expect(selected).toHaveCount(1);
@@ -431,7 +430,7 @@ test("Hero selection is unchanged: the active dot re-announces and a stale selec
   await dots(page).nth(2).click();
   await expect(hero(page)).toHaveText("Delta");
   sql("update meal_types set deleted_at = now() where id = 'e2e-tl-3'");
-  await saveWeight("72.5");
+  await saveWeight();
   await expect(hero(page)).toHaveText("Gama");
 });
 
