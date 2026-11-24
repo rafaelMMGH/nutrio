@@ -1,7 +1,7 @@
 # Spec: Metric dials, goal
 
 **Lane:** full
-**Status:** planned (Gate 1 approved 2026-11-23; Gate 2 approved by the user 2026-11-23: plan and 17 tasks)
+**Status:** implemented (merged to main locally 2026-11-23)
 **Version:** 1.0 · **Branch:** feature/metric-dials-goal · **Owner:** Rafael Martinez
 
 > Budget: ~150 lines. Second of three features split from `specs/metric-dials/spec.md` (US2 "Meta de peso"; US1 is built). UI copy is quoted in Spanish (Mexico). W = the latest saved weight, G = the active goal. "The modal" is today's weight dialog.

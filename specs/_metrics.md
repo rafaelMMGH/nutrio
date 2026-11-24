@@ -9,3 +9,4 @@ One row per feature when it reaches `implemented` (the orchestrator appends it).
 
 | Feature | Lane | REQs | Implemented | Elapsed h | Tokens | Verify rounds | Review rounds | Defects after merge |
 |---|---|---|---|---|---|---|---|---|
+| metric-dials-goal | full | 13 | 2026-11-23 | 1.5 | | 0 | 1 | 0 |
