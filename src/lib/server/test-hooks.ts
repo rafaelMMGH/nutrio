@@ -4,6 +4,8 @@ export type TestHooks = {
   today?: string;
   /** `x-e2e-fail: chat`: the answer builder throws. */
   fail?: true;
+  /** `x-e2e-fail: goals`: the goals route fails after validation (metric-dials-goal). */
+  failGoals?: true;
   /** `x-e2e-trace: 1`: the response carries the resolution trace. */
   trace: boolean;
 };
@@ -28,6 +30,7 @@ export function testHooks(headers: Headers, env: Record<string, string | undefin
   return {
     ...(today && isRealDay(today) ? { today } : {}),
     ...(headers.get("x-e2e-fail") === "chat" ? { fail: true as const } : {}),
+    ...(headers.get("x-e2e-fail") === "goals" ? { failGoals: true as const } : {}),
     trace: headers.get("x-e2e-trace") === "1"
   };
 }

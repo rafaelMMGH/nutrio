@@ -1,6 +1,6 @@
 # Spec: Metric dials
 
-**Status:** implemented (the dials shipped on `main`, commits 4d5f865, e82e6fb, 7287759; confirmed by the user 2026-11-18. Earlier: Gate 2 plan revision 3 and 59 tasks approved 2026-11-16; Gate 1 spec approved 2026-11-15)
+**Status:** partial (only US1 is built; US2 moves to `metric-dials-goal`, US3 and US4 to later features, 2026-11-23, user decision. Earlier: implemented per the user 2026-11-18; the dials shipped on `main`, commits 4d5f865, e82e6fb, 7287759; confirmed by the user 2026-11-18. Earlier: Gate 2 plan revision 3 and 59 tasks approved 2026-11-16; Gate 1 spec approved 2026-11-15)
 **Version:** 1.5 · **Branch:** alt-dashboard (user's choice; no feature branch) · **Owner:** Rafael Martinez · **Date:** 2026-11-15
 **Supersedes:** §5.5 of `specs/alt-dashboard/plan.md` for the four metric cards (it still describes Calorías and Proteína as real intake that can pass 100%). During implementation that section gets a pointer to this spec; this spec does not edit it. **Amends:** `specs/assistant-data-scope/spec.md` (v1.9.2: REQ-19 links, reached-goal rule and tenth rounding, two Decisions lines).
 

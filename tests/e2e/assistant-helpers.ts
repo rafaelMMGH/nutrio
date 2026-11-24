@@ -1,12 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import type { APIRequestContext, BrowserContext, Page } from "@playwright/test";
 import type { Button, ChatAnswer, Rich, Section } from "../../src/lib/assistant";
 import { addOnSpecs, DEFAULT_MEALS, PLAN_NAME, planFixture, slug, TIME_WINDOWS, type SeedLog, type SeedRecipe } from "../shared/assistant-fixture";
 import { BUTTON_TOPICS } from "../shared/assistant-buttons";
-import { currentWorkerIndex, serverLogName, sql, workerBaseUrl } from "./database";
+import { currentWorkerIndex, serverLogPath as workerServerLogPath, sql, workerBaseUrl } from "./database";
 import { expect, test as base, watch } from "./fixtures";
 import { installToolkit } from "./theme-audit";
 import { contrast, effectiveBackground, toRgb, type Theme } from "./theme-helpers";
@@ -103,6 +101,8 @@ function removeUserRows(userId: string) {
       `delete from carts where user_id = ${u}`,
       ...recipeRowDeletes(u),
       `delete from daily_logs where user_id = ${u}`,
+      // The history table's FK to users is RESTRICT: its rows go before the user.
+      `delete from weight_goal_months where user_id = ${u}`,
       `delete from audit_events where user_id = ${u}`,
       `delete from rag_indexes where user_id = ${u}`,
       `delete from sessions where user_id = ${u}`,
@@ -312,6 +312,32 @@ export function setGoals({ weight, days }: { weight?: number | null; days?: numb
   if (sets.length) sql(`update users set ${sets.join(", ")} where id = ${lit(currentUser().id)}`);
 }
 
+export type GoalRow = { year: number; month: number; goal_kg: number; direction: "gain" | "lose" };
+
+/** The user's weight-goal history rows, in insertion order (metric-dials-goal). */
+export function goalRows(): GoalRow[] {
+  const out = sql(`select year, month, goal_kg, direction from weight_goal_months where user_id = ${lit(currentUser().id)} order by seq`);
+  return out
+    ? out.split("\n").map((line) => {
+        const [year, month, goal, direction] = line.split("|");
+        return { year: Number(year), month: Number(month), goal_kg: Number(goal), direction: direction as GoalRow["direction"] };
+      })
+    : [];
+}
+
+/** Writes (or replaces) the history row of one month for the user. */
+export function setGoalRow({ year, month, goal_kg, direction }: GoalRow) {
+  const userId = currentUser().id;
+  sql(
+    `insert into weight_goal_months (id, user_id, year, month, goal_kg, direction, created_at, updated_at) values (${lit(`wgm-${userId}-${year}-${String(month).padStart(2, "0")}`)}, ${lit(userId)}, ${year}, ${month}, ${goal_kg}, ${lit(direction)}, now(), now()) on conflict (user_id, year, month) do update set goal_kg = excluded.goal_kg, direction = excluded.direction`
+  );
+}
+
+/** Deletes every history row of the user (test cleanup only: the app never deletes them). */
+export function clearGoalRows() {
+  sql(`delete from weight_goal_months where user_id = ${lit(currentUser().id)}`);
+}
+
 /** Sets the user's name (blank allowed, for "Aún no tengo tu nombre registrado."). */
 export function setName(name: string) {
   sql(`update users set name = ${lit(name)} where id = ${lit(currentUser().id)}`);
@@ -346,8 +372,8 @@ export async function pinToday(context: BrowserContext, date: string) {
   await context.route(/\/api\/rag\/chat$/, (route) => route.continue({ headers: { ...route.request().headers(), "x-e2e-today": date } }));
 }
 
-// From this file, not the cwd, so the log is found wherever Playwright is started. One log per worker's server.
-const serverLogPath = () => path.join(path.dirname(fileURLToPath(import.meta.url)), serverLogName(currentWorkerIndex()));
+// One log per worker's server (see serverLogPath in database.ts).
+const serverLogPath = () => workerServerLogPath(currentWorkerIndex());
 
 // Next's dev server colours the log (also when piped to a file), which splits "messageLength: 23" with escapes.
 const ANSI = /\x1b\[[0-9;]*m/g;

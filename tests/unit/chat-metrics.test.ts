@@ -237,7 +237,7 @@ test("REQ-19 just short of the goal (progress 99.92%) is not 'meta alcanzada': t
 test("REQ-19 no goal: the 'no goal' line and the 'Fijar mi meta' button", () => {
   const reply = weightReply("Mi peso", kilos(["2026-10-27", 66]));
   assert.equal(weight("Mi peso", kilos(["2026-10-27", 66])), "Tu último peso es 66 kg (27 oct). No has fijado meta de peso.");
-  assert.deepEqual(linksOf(reply), [["Fijar mi meta", "/"]]);
+  assert.deepEqual(linksOf(reply), [["Fijar mi meta", "/settings#meta-de-peso"]]);
   assert.deepEqual(linksOf(weightReply("Mi peso", kilos(["2026-10-27", 66]), 63)), []);
 });
 
@@ -247,7 +247,7 @@ test("REQ-19 a last record over 7 days old adds the age line and 'Registrar mi p
   assert.deepEqual(linksOf(old), [["Registrar mi peso", "/"]]);
   assert.match(weight("Mi peso", kilos(["2026-10-20", 66]), 63), /hace 8 días\.$/);
   assert.doesNotMatch(weight("Mi peso", kilos(["2026-10-21", 66]), 63), /hace/);
-  assert.deepEqual(linksOf(weightReply("Mi peso", kilos(["2026-10-15", 66]))), [["Fijar mi meta", "/"], ["Registrar mi peso", "/"]]);
+  assert.deepEqual(linksOf(weightReply("Mi peso", kilos(["2026-10-15", 66]))), [["Fijar mi meta", "/settings#meta-de-peso"], ["Registrar mi peso", "/"]]);
 });
 
 test("REQ-14 a date outside today's year adds its year", () => {
@@ -431,7 +431,7 @@ test("REQ-21 the water goal is the plan's liters as glasses clamped to 4..12; th
 test("REQ-21 a narrowed weight goal that is not set says so, with 'Fijar mi meta'", () => {
   const reply = goalReply("¿Cuál es mi meta de peso?");
   assert.equal(reply.answer, "No has fijado meta de peso.");
-  assert.deepEqual(reply.blocks[0].buttons, [{ type: "link", label: "Fijar mi meta", href: "/" }]);
+  assert.deepEqual(reply.blocks[0].buttons, [{ type: "link", label: "Fijar mi meta", href: "/settings#meta-de-peso" }]);
 });
 
 test("REQ-21 REQ-27 with no active plan the bare answer drops the objective, uses the 2 L default and adds the no-plan line", () => {

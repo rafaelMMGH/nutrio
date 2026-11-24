@@ -32,6 +32,7 @@ model User {
   ragIndexes        RagIndex[]
   auditEvents       AuditEvent[]
   dailyLogs         DailyLog[]
+  weightGoalMonths  WeightGoalMonth[]
 
   @@map("users")
 }
@@ -472,4 +473,26 @@ model DailyLog {
   // One log per user and day: concurrent first saves used to create duplicates, and reads picked the wrong one.
   @@unique([user_id, date])
   @@map("daily_logs")
+}
+
+// One row per user and month: the weight goal and its direction as saved that month (metric-dials-goal). A log, not user
+// content: rows are never deleted, so there is no deleted_at and the Papelera does not list them. "Latest" is the greatest
+// (year, month), never the greatest seq. The month and direction CHECKs live in the migration (Prisma does not model them).
+model WeightGoalMonth {
+  id         String   @id
+  // Insertion order; every read orders by it.
+  seq        Int      @default(autoincrement())
+  user_id    String
+  year       Int
+  month      Int
+  goal_kg    Float
+  // "gain" or "lose".
+  direction  String
+  created_at DateTime @db.Timestamptz(3)
+  updated_at DateTime @db.Timestamptz(3)
+
+  user User @relation(fields: [user_id], references: [id])
+
+  @@unique([user_id, year, month])
+  @@map("weight_goal_months")
 }

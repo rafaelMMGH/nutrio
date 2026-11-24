@@ -1,0 +1,19 @@
+/* "Meta de peso" in Configuración (metric-dials-goal). Plain CSS on the app tokens. */
+
+.wg { scroll-margin-top: 24px; }
+.wg-current { margin-bottom: 14px; }
+.wg-form { display: grid; gap: 12px; max-width: 420px; }
+.wg-choice { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.wg-choice legend { padding: 0; margin-bottom: 6px; color: var(--text-3); font-size: 13px; }
+.wg-radio { display: flex; align-items: center; gap: 8px; color: var(--text-1); font-size: 15px; }
+.wg-radio input { width: auto; accent-color: var(--brand); }
+.wg-error { margin: -4px 0 0; color: var(--danger-text, #b42318); font-size: 13px; }
+.wg-note { margin: 0; font-size: 13px; }
+.wg-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.wg-button { height: 38px; padding: 0 14px; }
+.wg-button[aria-disabled="true"] { opacity: 0.55; cursor: not-allowed; }
+
+@media (max-width: 937px) {
+  .wg { scroll-margin-top: 16px; }
+  .wg-form { max-width: none; }
+}
