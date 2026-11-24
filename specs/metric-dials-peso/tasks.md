@@ -19,7 +19,7 @@ Format: `- [ ] T### [P] [US#] Description, cites REQ-n (path/to/file)`
 
 ## Phase 1: Setup
 
-- [ ] T001 [setup] Baseline: `npm run check`; `npx playwright test tests/e2e/dashboard.spec.ts tests/e2e/dashboard-real-data.spec.ts tests/e2e/metric-dials.spec.ts tests/e2e/assistant-a11y.spec.ts tests/e2e/theme-palette.spec.ts tests/e2e/weight-goal.spec.ts` (respect the e2e lock); report the failing titles to the orchestrator, who records them in decisions.md ("Accepted with known issues") (no files changed)
+- [x] T001 [setup] Baseline: `npm run check`; `npx playwright test tests/e2e/dashboard.spec.ts tests/e2e/dashboard-real-data.spec.ts tests/e2e/metric-dials.spec.ts tests/e2e/assistant-a11y.spec.ts tests/e2e/theme-palette.spec.ts tests/e2e/weight-goal.spec.ts` (respect the e2e lock); report the failing titles to the orchestrator, who records them in decisions.md ("Accepted with known issues") (no files changed)
 
 ## Phase 2: Foundational (blocks all stories)
 

@@ -69,4 +69,4 @@ Items from the tasks' Approvals section that the user approved at the plan gate 
 
 Recorded when a loop hits its cap and the user accepts.
 
-- none
+- T001 baseline (2026-11-23, before any US1 UI change): 41 failed, 31 did not run, 149 passed. Failures: 35 in theme-palette.spec.ts (dark theme, REQ-6 to REQ-9), 5 in assistant-a11y.spec.ts (REQ-14, REQ-22, REQ-35), 1 in dashboard.spec.ts:23 (top bar). Titles saved in `.sdd/reports/metric-dials-peso/baseline-t001-failures.txt` (local, gitignored). US1 must add none beyond these.
