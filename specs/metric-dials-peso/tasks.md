@@ -1,6 +1,6 @@
 # Tasks: Metric dials, Peso
 
-**Spec:** [spec.md](spec.md) v1.0 · **Decisions:** [decisions.md](decisions.md) · **Plan:** [plan.md](plan.md)
+**Spec:** [spec.md](spec.md) v1.1 · **Decisions:** [decisions.md](decisions.md) · **Plan:** [plan.md](plan.md)
 
 > Full lane only. Lite features keep their tasks inside `feature.md`.
 
@@ -11,14 +11,15 @@ Format: `- [ ] T### [P] [US#] Description, cites REQ-n (path/to/file)`
 
 ## Approvals
 
-- API contract change (spec Approvals, REQ-14): `PUT /api/daily-logs/{date}` accepts new weights only in 30–150 with one decimal at most (was 20–400) and no longer accepts `null`; with a weight it also returns `previous: { had_record, weight_kg }` (additive). New `POST /api/daily-logs/{date}/weight-restore` for "Deshacer" (today only, 20–400, stored unchanged).
-- Storage hard rule, narrow exception (plan "Data model"): the restore hard-deletes today's `daily_logs` row only when the undone save created it and it holds nothing else (`daily_logs` has no `deleted_at` and is not in the Papelera); needed so the three read-only dials read "—" again (REQ-11).
+- Database migration `prisma/migrations/<timestamp>_daily_log_replaced_weight` (adds the nullable `daily_logs.replaced_weight_kg double precision`; no data change), authorized by the user in spec v1.1 (D16) so the restore is verified on the server; applied with `npm run db:migrate` at T009 only after the user's yes at that stop, then `npm run db:generate`; suggested `pg_dump` first; never `prisma migrate reset` (fallback `npx prisma migrate deploy`).
+- Storage hard rule, exception authorized by the user (spec v1.1 Approvals, D17): Deshacer hard-deletes today's `daily_logs` row only when the undone save created it and it holds nothing else (`daily_logs` has no `deleted_at` and is not in the Papelera), in the restore's single transaction; needed so the three read-only dials read "—" again (REQ-11).
+- API contract change (spec Approvals, REQ-14): `PUT /api/daily-logs/{date}` accepts new weights only in 30–150 with one decimal at most (was 20–400; `null` still clears) and with a weight also returns `replaced_weight_kg` (additive). New `POST /api/daily-logs/{date}/weight-restore` `{ today, weight_kg }` for "Deshacer" (today only, 20–400, stored unchanged, 409 unless it is the value the row's latest weight write replaced).
 - Amendment of `specs/assistant-data-scope/spec.md` REQ-19 (reached by direction, tenths, no "Te faltan 0 kg"): planned in US2 only, with the assistant code change; US1 does not touch it.
-- No new or upgraded dependency, no migration, no env or CI change. E2E full suite is local: no push.
+- No new or upgraded dependency, no env or CI change. E2E full suite is local: no push.
 
 ## Phase 1: Setup
 
-- [ ] T001 [setup] Baseline: `npm run check`; `npx playwright test tests/e2e/dashboard.spec.ts tests/e2e/dashboard-real-data.spec.ts tests/e2e/metric-dials.spec.ts tests/e2e/assistant-a11y.spec.ts tests/e2e/theme-palette.spec.ts` (respect the e2e lock); report the failing titles to the orchestrator, who records them in decisions.md ("Accepted with known issues") (no files changed)
+- [ ] T001 [setup] Baseline: `npm run check`; `npx playwright test tests/e2e/dashboard.spec.ts tests/e2e/dashboard-real-data.spec.ts tests/e2e/metric-dials.spec.ts tests/e2e/assistant-a11y.spec.ts tests/e2e/theme-palette.spec.ts tests/e2e/weight-goal.spec.ts` (respect the e2e lock); report the failing titles to the orchestrator, who records them in decisions.md ("Accepted with known issues") (no files changed)
 
 ## Phase 2: Foundational (blocks all stories)
 
@@ -32,7 +33,7 @@ None: the single detailed story builds its pieces in order.
   - `pesoLimits`: every REQ-4 example (no W no G 30–150; no W Aumentar 70 → 30–75, 148 → 30–150; Disminuir 70 → 65–150, 32 → 30–150; W 74.5 → 69.5–79.5; W 32 → 30–37; 148 → 143–150; 30 → 30–35 not widened; Aumentar 80 with W 74.5 → 69.5–85, W 82 → 77–87; Disminuir 70 with W 80 → 65–85, 68 → 63–73; W 33 Disminuir 32 → 30–38; W 25 → 30–35; 27 → 30–35; 25 Aumentar 70 → 30–75; 155 and 160 → 145–150) and W 74.45 → 69.5–79.5 (tenths). REQ-6: W 28.0 → 30–35, 25.0 Aumentar 70 → 30–75, 160.5 → 145–150, each with the needle clamped to the end.
   - `restingValue`: 50; 65 for Disminuir 70; 45 for Aumentar 40 (REQ-3). `pageStep`: 66–76 → 1.0, 30–35 → 0.5, 69.5–85 → 1.6, never below one step (REQ-7).
   - `savesNothing`: never moved; moved and back to the stored 71.0; stored 70.04 and end 70.0; no weight, moved, end 50.0 → saves; stored 28.0, needle 30, moved, end 30.0 → saves (REQ-9).
-  - `createHold` under `mock.timers`: a press then hold for 1,050 ms gives 8 steps (0, 400, 500 … 1,000 ms); stops at the limit (REQ-8).
+  - `createHold` under `mock.timers` (two uses: − and +): a press then hold for 1,050 ms gives 8 steps (0, 400, 500 … 1,000 ms); stops at the limit (REQ-8).
   - **Done** red for the missing functions.
 - [ ] T003 [US1] Limits, resting value, page step, no-op rule and hold, cites REQ-3, REQ-4, REQ-6, REQ-7, REQ-8, REQ-9 (src/components/nutrio/peso-logic.ts, src/components/nutrio/dial-logic.ts, src/components/nutrio/DetentDial.tsx)
   - Plan "Interfaces" `peso-logic.ts`; limits in integer tenths through `toTenths`; `DetentDial` `handleKeyDown` calls `pageStep` (same result as today). No React, `next/*` or Prisma imports in the logic file.
@@ -40,95 +41,104 @@ None: the single detailed story builds its pieces in order.
 
 **Commit point A:** `US1 T002-T003 REQ-4: Peso limits, resting value, page step and hold`.
 
-### Batch B: save timing, pure (~300 lines)
+### Batch B: save timing, pure (~280 lines)
 
 - [ ] T004 [US1] Unit tests, red, cites REQ-5, REQ-9, REQ-11, REQ-12, REQ-16, REQ-17, REQ-21 (tests/unit/peso-logic.test.ts)
   - `createGesture` (`mock.timers`): steps at 0, 500, 1,000 ms → one commit at 1,600 ms; `release(73.4)` commits nothing, `settle(73.4)` commits once; `flush()` inside the pause commits at once, during a coast commits the release target; `savesNothing` cases commit nothing; `active` from the first step or pointer release until the commit, so limits stay frozen (REQ-5: W 80, Disminuir 70, a drag to 68 keeps 65–85 until the save).
-  - `createWeightQueue` with a fake `save` / `restore`: one request in flight, three gestures during it give two requests (REQ-17); the four REQ-17 outcomes (dial value and `confirmed`); a failure shows the "save" error and the dial keeps a newer pending value (REQ-12, REQ-17); Deshacer offered only after a success with nothing pending or in flight, closed when a newer save is sent; undo target 71.0 → 71.5 → 71.2 restores 71.5, overlapping 71.5 / 72.0 restores 71.5, no record before → `{ had_record: false, weight_kg: null }`, stored 28.04 → 28.04 (REQ-11); a successful undo sets the dial to the restored value, offers no toast and asks for the "Peso, 71.0 kg" announcement (REQ-11, REQ-21); a failed undo keeps the saved value, shows the "undo" error and offers no Deshacer (REQ-16).
-  - `createPausableTimer(8000)`: expires at 8 s; paused from 5 s to 20 s, expires at 23 s (REQ-9).
+  - `createWeightQueue` with a fake `save` (resolving `{ replaced_weight_kg }`) and `restore`: one request in flight, three gestures during it give two requests (REQ-17); the four REQ-17 outcomes (dial value and `confirmed`); a failure shows the "save" error and the dial keeps a newer pending value (REQ-12, REQ-17); Deshacer offered only after a success with nothing pending or in flight, closed when a newer save is sent; the undo body is `{ today, weight_kg }` with the latest success's `replaced_weight_kg`: 71.0 → 71.5 → 71.2 sends 71.5, overlapping 71.5 / 72.0 sends 71.5, no weight before sends `null`, stored 28.04 sends 28.04 (REQ-11); a successful undo sets the dial to the restored value, offers no toast and asks for the "Peso, 71.0 kg" announcement (REQ-11, REQ-21); a failed undo (a 500, and a 409) keeps the saved value, shows the "undo" error and offers no Deshacer (REQ-16).
   - **Done** red.
-- [ ] T005 [US1] Gesture grouping, save queue and pausable timer, cites REQ-5, REQ-9, REQ-11, REQ-12, REQ-16, REQ-17, REQ-21 (src/components/nutrio/peso-logic.ts)
+- [ ] T005 [US1] Gesture grouping and save queue, cites REQ-5, REQ-9, REQ-11, REQ-12, REQ-16, REQ-17, REQ-21 (src/components/nutrio/peso-logic.ts)
+  - Plan "Interfaces" `createGesture`, `createWeightQueue`; no options beyond what the tile uses (constitution 3).
   - **Done** `npx tsx --test tests/unit/peso-logic.test.ts` green; `npm run check` green.
 
-**Commit point B:** `US1 T004-T005 REQ-17: gesture grouping, save queue and Deshacer timer`.
+**Commit point B:** `US1 T004-T005 REQ-17: gesture grouping and save queue`.
 
-### Batch C: weight API, limit and restore (~300 lines)
+### Batch C: replaced-weight column, weight API and verified restore (~350 lines)
 
 - [ ] T006 [P] [US1] Unit tests, red, cites REQ-14 (tests/unit/schemas.test.ts)
-  - `dailyLogSchema`: 150.5, 29.9, 71.25, 28.0 and `null` rejected; 30.0, 150.0, 71.5 accepted; meals and water bodies unchanged. `weightRestoreSchema`: 28.0, 28.04, 20 and 400 accepted; `null` with `had_record: true` accepted; 19.9 and 500 rejected; `had_record: false` with a number rejected; malformed `today` rejected.
+  - `dailyLogSchema`: 150.5, 29.9, 71.25, 28.0 rejected; 30.0, 150.0, 71.5 and `null` accepted; meals and water bodies unchanged. `weightRestoreSchema`: 28.0, 28.04, 20, 400 and `null` accepted; 19.9 and 500 rejected; malformed `today` rejected. The test "metric-dials-goal/REQ-13 … a daily log still accepts weight 20" becomes "metric-dials-peso/REQ-14 a daily log rejects weight 20" (that REQ deferred weight limits to this feature).
   - **Done** red.
-- [ ] T007 [P] [US1] API e2e, red, cites REQ-10, REQ-14 (tests/e2e/metric-dials-peso.spec.ts)
-  - `test.describe("API @metric-dials-peso")` through `request`: PUT of 71.5 with no row returns `previous { had_record: false, weight_kg: null }`, with 71.0 stored returns `{ true, 71.0 }`; a second save the same day overwrites, still one row (REQ-10). 150.5, 29.9, 71.25, 28.0 → 400 and nothing changed; 30.0 and 150.0 → 200. Restore: `today` other than the date, 500 and 19.9 → 400, nothing changed; 28.0 and 28.04 stored unchanged; `had_record: true` with `null` clears the weight and keeps the meals; `had_record: false` on an otherwise empty row deletes it; with a meal ticked it keeps the row and clears only the weight. `afterEach` restores `daily_logs`.
+- [ ] T007 [P] [US1] API e2e, red, cites REQ-10, REQ-11, REQ-14 (tests/e2e/metric-dials-peso.spec.ts, tests/e2e/weight-goal.spec.ts)
+  - `test.describe("API @metric-dials-peso")` through `request`, columns read with `sql()`: PUT of 71.5 with no row returns `replaced_weight_kg: null` and the row has `created_at = updated_at`; over 71.0 returns 71.0 and the column holds 71.0; a second save the same day overwrites, still one row (REQ-10). 150.5, 29.9, 71.25, 28.0 → 400 and nothing changed; 30.0 and 150.0 → 200; `null` clears and records the replaced weight. A meal PUT leaves the column unchanged.
+  - Restore (REQ-14): `today` other than the date, 500 and 19.9 → 400, nothing changed; a value the row's latest weight write did not replace (71.0 → 71.5, then a restore of 70.0) → 409, nothing changed; no row → 409; a stored 28.0 then a save of 71.5 → a restore of 28.0 stores 28.0, and 28.04 stays 28.04; after a restore the column holds the replaced value (71.5), so a second restore of 71.0 → 409. Delete (REQ-11, D17): a row the save created and nothing else touched → restore of `null` deletes it, `{ log: null }`; with a meal ticked after the save → row kept, weight `null`, meal kept; a pre-existing empty row (no weight) then a save → row kept with no weight.
+  - Rewrite `weight-goal.spec.ts` "metric-dials-goal/REQ-13 the daily log still takes a weight of 20" → expects 400, cites `metric-dials-peso/REQ-14`. `afterEach` restores `daily_logs`.
   - **Done** `npm run test:e2e:tag -- "API @metric-dials-peso"` red.
-- [ ] T008 [US1] Weight limit, `previous` and the restore route, cites REQ-10, REQ-14 (src/lib/validation/schemas.ts, src/app/api/daily-logs/[date]/route.ts, src/app/api/daily-logs/[date]/weight-restore/route.ts)
-  - Plan "Interfaces": `GOAL_MIN`, `GOAL_MAX`, `isTenths` reused; read and upsert in one transaction; the conditional delete; zod 400 unlogged, other errors logged with the operation only and 500.
-  - **Done** T006 and T007 green; `npm run check` green. Interim on :3000 (plan "Order of commits"): the old modal still saves 30–150; other values get the 400 and the generic toast until T012.
+- [ ] T008 [US1] Prisma field and migration file, cites REQ-11, REQ-14 (prisma/schema.prisma, prisma/migrations/<YYYYMMDDHHMMSS>_daily_log_replaced_weight/migration.sql)
+  - Plan "Data model": `replaced_weight_kg Float?` with its comment; folder named with the real creation time (later than `20261123113558`); DDL from the offline `migrate diff` against the HEAD schema copy in the scratchpad. No `db:migrate`, no `db:generate` here.
+  - **Done** diff output equals migration.sql (one `ALTER TABLE … ADD COLUMN`); migration read by the reviewer before T009.
+- [ ] T009 [US1] **STOP: apply the migration to the real database, with the user's yes**, cites REQ-14 (no files)
+  - Ask with plan "Running it": suggested `pg_dump`; `npm run db:migrate` (never accept or run a reset; fallback `npx prisma migrate deploy`; cancel if it asks to name a new migration); effect; undo. Then, and only then, `npm run db:generate`, warning that :3000 may need a restart. Nothing after this task runs before the yes.
+  - **Done** `psql`: `daily_logs.replaced_weight_kg` exists, `double precision`, nullable, every row `null`; `_prisma_migrations` has the row; `npx tsc --noEmit` sees the field.
+- [ ] T010 [US1] Weight limit, the replaced weight and the restore route, cites REQ-10, REQ-11, REQ-14 (src/lib/validation/schemas.ts, src/app/api/daily-logs/[date]/route.ts, src/app/api/daily-logs/[date]/weight-restore/route.ts)
+  - Plan "Interfaces": `GOAL_MIN`, `GOAL_MAX`, `isTenths` reused; PUT: lock, read, upsert in one transaction with one `now()`; restore: read, 409 checks and one guarded delete-or-swap in one transaction; zod 400 and 409 unlogged, other errors logged with the operation only and 500.
+  - Callers: `grep -rn "daily-logs\|weight_kg" src scripts tests` and confirm no caller sends a weight outside 30–150 or with two decimals other than the old modal (removed in T014) and the two rewritten tests; list them in the batch report.
+  - **Done** T006 and T007 green; `npm run check` green; no new failure in the T001 files. Interim on :3000 (plan "Order of commits"): the old modal still saves 30–150 and clears; other values get the 400 and its failure toast until T014.
 
-**Commit point C:** `US1 T006-T008 REQ-14: weights 30-150 in tenths and the Deshacer restore operation`.
+**Commit points C:** `US1 T008-T009 REQ-14: daily_logs column for the weight a save replaced` (after T009), `US1 T006-T007 REQ-14: failing weight limit and restore tests`, `US1 T010 REQ-14: weights 30-150 in tenths and the verified Deshacer restore`.
 
 ### Batch D: the Peso dial replaces the gauge (~420 lines; one area, plus ~150 deleted)
 
-- [ ] T009 [US1] Unit tests, red, cites REQ-2, REQ-10 (tests/unit/metrics.test.ts, tests/unit/day-log-saves.test.ts)
+- [ ] T011 [US1] Unit tests, red, cites REQ-2, REQ-10 (tests/unit/metrics.test.ts, tests/unit/day-log-saves.test.ts)
   - metrics: "Peso uses the latest weight whatever the tab" (72.0 logged before the week, none since: 72.0 on the week tab, where today's code gives null); the `weight.ratio` assertions (≈ lines 29, 43, 50, 56) removed with the ratio. day-log-saves: a task passed to `run(date, …)` waits for the meal request already in flight for that date.
   - **Done** red for the two new cases.
-- [ ] T010 [US1] E2E, written first and shown red, and the rewrites the dial breaks, cites REQ-1, REQ-2, REQ-3, REQ-4, REQ-5, REQ-6, REQ-7, REQ-9, REQ-10, REQ-12, REQ-15, REQ-19 (tests/e2e/metric-dials-peso.spec.ts, tests/e2e/dashboard.spec.ts, tests/e2e/dashboard-real-data.spec.ts, tests/e2e/metric-dials.spec.ts, tests/e2e/assistant-a11y.spec.ts, tests/e2e/theme-palette.spec.ts)
+- [ ] T012 [US1] E2E, written first and shown red, and the rewrites the dial breaks, cites REQ-1, REQ-2, REQ-3, REQ-4, REQ-5, REQ-6, REQ-7, REQ-9, REQ-10, REQ-12, REQ-15, REQ-19 (tests/e2e/metric-dials-peso.spec.ts, tests/e2e/dashboard.spec.ts, tests/e2e/dashboard-real-data.spec.ts, tests/e2e/metric-dials.spec.ts, tests/e2e/assistant-a11y.spec.ts, tests/e2e/theme-palette.spec.ts)
   - `test.describe("Peso dial @metric-dials-peso")`: click and Enter on the tile open no dialog (REQ-1); W 72.0 logged ten days ago reads "72.0" and value text "72.0 kg" on every tab (REQ-2); no weight: "—", "Sin registro de peso", `aria-valuenow` 50, 65 with Disminuir 70, 45 with Aumentar 40 (REQ-3); slider min and max for W 74.5 without a goal, Aumentar 80 with W 82, Disminuir 70 with W 68, and a goal set by SQL with no history row (inferred direction) (REQ-4); W 28.0 → "28.0", 30–35, needle 30; 160.5 → "160.5", 145–150, needle 150 (REQ-6); at 66–76 from 71.0: ArrowUp ×5 → 71.5, PageUp → 72.0, PageDown → 70.0, Home 66.0, End 76.0; the wheel turns it only while focused; a double-click sends no request (REQ-7).
   - Saving: `@smoke` drag 71.0 → 71.5 and release → exactly one PUT of 71.5; a flick coasting to its notch sends nothing at release and one save when it settles; ArrowUp at 0, 500, 1,000 ms → one save at 1,600 ms; a release at the saved value sends nothing (REQ-9); 71.5 then 71.2 → one row holding 71.2 (REQ-10); W 80, Disminuir 70: a drag to 68 keeps 65–85 during the drag and gives 63–73 after the save (REQ-5); `@smoke` a failed save (`page.route` 500, `expectIssues`) returns the dial to 71.0, shows "No se pudo guardar tu peso. Intenta de nuevo.", keeps the limits and logs `save-weight` without "71.5" (REQ-12, NFR Privacy); Tab from the period tabs reaches the Peso slider (REQ-19).
   - Rewrites: `dashboard.spec.ts` Métricas test (Peso is a slider named "Peso", readout `—` or `N.N`), the modal test replaced by a dial save, the fit test counts four equal dial boxes (REQ-15), the empty-state check reads Peso's readout as `—` or `N.N` (the weight does not depend on the plan); `dashboard-real-data.spec.ts` `saveWeight` turns the knob with ArrowUp and waits for the PUT; `metric-dials.spec.ts` focus walk: read-only meters never focused, the Peso slider reached; `assistant-a11y.spec.ts` "Escape closes the dashboard weight popover…" removed and `theme-palette.spec.ts` "weight popover" entry removed (no popover, REQ-1), each with a comment citing `metric-dials-peso/REQ-1`.
   - **Done** `npm run test:e2e:tag -- "Peso dial @metric-dials-peso"` red; the rewritten tests red against the gauge.
-- [ ] T011 [US1] Dial events for the slider mode, cites REQ-5, REQ-7, REQ-9 (src/components/nutrio/DetentDial.tsx)
+- [ ] T013 [US1] Dial events for the slider mode, cites REQ-5, REQ-7, REQ-9 (src/components/nutrio/DetentDial.tsx)
   - Plan "Interfaces" `DetentDial`: `onValueChange(value, source)`, `onRelease(target)`, `onSettle(value)`; the controlled-value effect skips during a pointer gesture, its settle and its coast. Read-only mode unchanged.
   - **Done** `npx tsc --noEmit`; `npx playwright test tests/e2e/metric-dials.spec.ts` no new failure against T001.
-- [ ] T012 [US1] Peso tile, weight saves and removal of the modal and the ring, cites REQ-1, REQ-2, REQ-3, REQ-4, REQ-5, REQ-6, REQ-9, REQ-10, REQ-12, REQ-15 (src/components/nutrio/PesoTile.tsx, src/components/nutrio/DataColumn.tsx, src/components/nutrio/Dashboard.tsx, src/components/nutrio/useDailyLogs.ts, src/components/nutrio/day-log-saves.ts, src/lib/metrics.ts, src/app/(dashboard)/page.tsx, src/components/nutrio/primitives.tsx, src/components/nutrio/primitives.css, src/components/nutrio/dashboard.css)
-  - Plan "Peso tile" read side and limits; gesture and queue from `peso-logic.ts`; `useDailyLogs.saveWeight` through `run`; the page passes the latest history row and the tile uses `goalDirection`; `metrics.weight` is `{ current }` from the latest weight up to today; failure: revert, error toast, `[peso]` log. Deleted: `GaugeTile`, `WeightDialog`, `parseKg`, `percent`, `kg`, `Dashboard.saveWeight`, `RadialGauge`, `.nt-gauge*`, `button.nt-gauge-tile`, `.nt-gauge-value`, `.nt-weight-form`, `.nt-weight-error`. Breakpoints 937/938 only.
-  - **Done** T009 and T010 green; `grep -rn "RadialGauge\|WeightDialog\|GaugeTile\|nt-gauge-value\|nt-weight-form" src tests` empty; `npm run check` green; no new failure in the T001 files. Interim on :3000: a save shows no confirmation until T018; no − / + until T014.
+- [ ] T014 [US1] Peso tile, weight saves and removal of the modal and the ring, cites REQ-1, REQ-2, REQ-3, REQ-4, REQ-5, REQ-6, REQ-9, REQ-10, REQ-12, REQ-15 (src/components/nutrio/PesoTile.tsx, src/components/nutrio/DataColumn.tsx, src/components/nutrio/Dashboard.tsx, src/components/nutrio/useDailyLogs.ts, src/components/nutrio/day-log-saves.ts, src/lib/metrics.ts, src/app/(dashboard)/page.tsx, src/components/nutrio/primitives.tsx, src/components/nutrio/primitives.css, src/components/nutrio/dashboard.css)
+  - Plan "Peso tile" read side and limits; gesture and queue from `peso-logic.ts`; `useDailyLogs.saveWeight` through `run`, returning `replaced_weight_kg`; the page passes the latest history row and the tile uses `goalDirection`; `metrics.weight` is `{ current }` from the latest weight up to today; failure: revert, error toast, `[peso]` log. Deleted: `GaugeTile`, `WeightDialog`, `parseKg`, `percent`, `kg`, `Dashboard.saveWeight`, `RadialGauge`, `.nt-gauge*`, `button.nt-gauge-tile`, `.nt-gauge-value`, `.nt-weight-form`, `.nt-weight-error`. Breakpoints 937/938 only.
+  - **Done** T011 and T012 green; `grep -rn "RadialGauge\|WeightDialog\|GaugeTile\|nt-gauge-value\|nt-weight-form" src tests` empty; `npm run check` green; no new failure in the T001 files. Interim on :3000: a save shows no confirmation until T016 (the next code commit); no − / + until T018.
 
-**Commit points D:** `US1 T009-T010 REQ-1: failing Peso dial tests and rewrites`, `US1 T011 REQ-9: slider events for the dial`, `US1 T012 REQ-1: Peso edited on the dial; modal and ring removed`.
+**Commit points D:** `US1 T011-T012 REQ-1: failing Peso dial tests and rewrites`, `US1 T013 REQ-9: slider events for the dial`, `US1 T014 REQ-1: Peso edited on the dial; modal and ring removed`.
 
-### Batch E: − / +, touch, layout and focus (~300 lines)
+### Batch E: Deshacer toast and announcements (~330 lines)
 
-- [ ] T013 [US1] E2E, written first and shown red, cites REQ-8, REQ-13, REQ-15, REQ-19, REQ-20, REQ-22 (tests/e2e/metric-dials-peso.spec.ts)
+- [ ] T015 [US1] E2E, written first and shown red, cites REQ-9, REQ-11, REQ-16, REQ-18, REQ-21, REQ-22 (tests/e2e/metric-dials-peso.spec.ts)
+  - `@smoke` a save of 71.5 shows "Peso guardado: 71.5 kg · Deshacer" in the polite live region, focus unchanged; with `page.clock`: gone at 8 s and "Deshacer" no longer offered; pointer on it from 5 s to 20 s → still shown at 20 s, gone at 23 s; Tab reaches "Deshacer" and the toast stays while focused; the next Tab moves forward in document order (no return loop); closing while focused puts focus on the Peso knob; Alt+T path asserted as the plan's known limit (REQ-9).
+  - Deshacer (REQ-11): 71.0 → 71.5 → Deshacer → 71.0 and dial 71.0; no row today with 72.0 from earlier → no row today and dial 72.0; no weight ever → "—" at 50; 71.0 → 71.5 → 71.2 → Deshacer → 71.5; a stored 28.0 → 28.0; overlapping 71.5 / 72.0 → 71.5; no logs in the period → Adherencia, Calorías and Proteína read "—" again; after it the toast closes and no other toast shows. "Peso, 71.0 kg" is announced (REQ-21); a newer save replaces the toast (REQ-21); the needle glides to the restored value (REQ-22).
+  - Failed Deshacer (`page.route` 500, `expectIssues`): today stays 71.5, the dial reads 71.5, "No se pudo deshacer. Intenta de nuevo." shows in place of the Deshacer toast, no "Deshacer" offered, `undo-weight` logged without "71.5" or "71.0" (REQ-16). Two tabs (REQ-18): A's Deshacer after B's 72.0 asserts the outcome of plan Open question 1 (planned: 409, A shows the undo error and then 72.0, stored 72.0, B unaffected); written only after the spec answers it.
+  - **Done** `npm run test:e2e:tag -- "@metric-dials-peso"` red for these rows.
+- [ ] T016 [US1] Deshacer toast, restore and the announcement, cites REQ-9, REQ-11, REQ-16, REQ-18, REQ-21, REQ-22 (src/components/nutrio/WeightToast.tsx, src/components/nutrio/PesoTile.tsx, src/components/nutrio/useDailyLogs.ts, src/components/nutrio/dashboard.css)
+  - Plan "Toasts, focus and announcements": `toast.custom` with `dismissible: false` and `data-dismissible="false"` on its focusables; the inline 8 s pausable timer; focus to the knob on close; errors through `toast.error` with id `nt-weight-error`; `useDailyLogs.restoreWeight` applies the returned log or drops today's entry and throws on 400/409/500; the hidden `role="status"`.
+  - **Done** T015 green; T012 still green; `npm run check` green.
+
+**Commit points E:** `US1 T015 REQ-11: failing Deshacer and toast tests`, `US1 T016 REQ-11: Deshacer toast with pause, restore and announcement`.
+
+### Batch F: − / +, touch, layout and focus (~300 lines)
+
+- [ ] T017 [US1] E2E, written first and shown red, cites REQ-8, REQ-13, REQ-15, REQ-19, REQ-20, REQ-22 (tests/e2e/metric-dials-peso.spec.ts)
   - At 66–76 from 71.0: + once → 71.1; + held 1,050 ms (`page.clock`) → 71.8 and one save 600 ms after release (REQ-8); held on to 76.0: + `aria-disabled="true"`, − enabled, focus still on + (not `<body>`); ArrowUp, PageUp and End change nothing; a drag past the end returns to 76.0 on release; below the limit + is enabled again; the same at 66.0 with − (REQ-20). − and + are at least 44×44px at 390 and 360 wide (REQ-8).
   - Touch context at 390×844: computed `touch-action` is `none` on the knob and not `none` on the card; a vertical swipe starting on the card outside the knob scrolls the page and sends no request (REQ-13).
   - Focus: from the period tabs Tab reaches the Peso knob, then "Bajar 0.1 kg", then "Subir 0.1 kg"; each focus indicator measures at least 3:1 against the tile in light and dark and lies inside the tile box (REQ-19).
   - Fit (REQ-15): at the five sizes no page scroll, no clipped card or tile, four equal dials; 390×844 and 937: 2×2, no tile scrolls or clips; 938: four across; 360 with W 150.0: "150.0" in full, − and + 44×44, no overlap between readout, buttons and line; 720×450 and 844×390 reflow to the compact grid with no horizontal scroll.
   - Glide (REQ-22): W 80, Disminuir 70, save 68: after about 100 ms the indicator's rotation lies strictly between the old and new angles, final after 2 s; under reduced motion final after one frame; a failed save glides back the same way.
   - **Done** `npm run test:e2e:tag -- "@metric-dials-peso"` red for these rows.
-- [ ] T014 [US1] − / + buttons and the Peso layout, cites REQ-8, REQ-13, REQ-15, REQ-19, REQ-20, REQ-22 (src/components/nutrio/PesoTile.tsx, src/components/nutrio/dashboard.css)
-  - Plan "Peso tile" − / + and layout: `createHold`; `aria-disabled` at the limits with activation ignored; wide: a row to the right of the dial inside the reserved 64px; compact (`max-width: 937px`): a row under the dial, 44×44px; existing focus rule; no class named after a Tailwind utility.
-  - **Done** T013 green; T010 still green; `npm run check` green.
+- [ ] T018 [US1] − / + buttons and the Peso layout, cites REQ-8, REQ-13, REQ-15, REQ-19, REQ-20, REQ-22 (src/components/nutrio/PesoTile.tsx, src/components/nutrio/dashboard.css)
+  - Plan "Peso tile" − / + and layout: one `createHold` per button; `aria-disabled` at the limits with activation ignored; wide: a row to the right of the dial inside the reserved 64px; compact (`max-width: 937px`): a row under the dial, 44×44px; existing focus rule; no class named after a Tailwind utility.
+  - **Done** T017 green; T012 and T015 still green; `npm run check` green.
 
-**Commit points E:** `US1 T013 REQ-8: failing − / +, touch, layout and focus tests`, `US1 T014 REQ-8: − / + buttons and the Peso layout`.
+**Commit points F:** `US1 T017 REQ-8: failing − / +, touch, layout and focus tests`, `US1 T018 REQ-8: − / + buttons and the Peso layout`.
 
-### Batch F: overlapping saves, two tabs, leaving (~250 lines)
+### Batch G: overlapping saves, two tabs, leaving (~250 lines)
 
-- [ ] T015 [US1] E2E, cites REQ-9, REQ-17, REQ-18 (tests/e2e/metric-dials-peso.spec.ts)
+- [ ] T019 [US1] E2E, cites REQ-9, REQ-17, REQ-18 (tests/e2e/metric-dials-peso.spec.ts)
   - In flight (first PUT held with `page.route`): turning to 72.0 shows 72.0 throughout; both succeed → 72.0 stored, one row; first fails and second succeeds → dial 72.0, stored 72.0, error toast; first succeeds and second fails → dial 71.5, stored 71.5, error toast; both fail → 71.0 (REQ-17). Two tabs (two pages of one context) with 71.0: A saves 71.5, then B 72.0 → stored 72.0; A shows 71.5 until its reload, then 72.0; no error in either (REQ-18).
   - Leaving: ArrowUp, then another app page opened 200 ms later → the PUT is sent at once; leaving during a coast sends the target; a failed flush shows no toast and logs `flush-weight` without the value (REQ-9, NFR Privacy).
-  - The REQ-17 and REQ-18 rows exercise the queue already wired in T012: each is shown red once by breaking it temporarily (always revert on failure; no coalescing), noted in the batch report, then restored. The leave rows are red until T016.
+  - The REQ-17 and REQ-18 rows exercise the queue already wired in T014: each is shown red once by breaking it temporarily (always revert on failure; no coalescing), noted in the batch report, then restored. The leave rows are red until T020.
   - **Done** leave rows red; overlap and two-tab rows shown red by breaking, then green.
-- [ ] T016 [US1] Flush on leaving, cites REQ-9 (src/components/nutrio/PesoTile.tsx, src/components/nutrio/useDailyLogs.ts)
+- [ ] T020 [US1] Flush on leaving, cites REQ-9 (src/components/nutrio/PesoTile.tsx, src/components/nutrio/useDailyLogs.ts)
   - Unmount and `pagehide` call `gesture.flush()`; that request uses `keepalive`; its failure is logged with `flush-weight` only, no toast.
-  - **Done** T015 green; `npm run check` green.
+  - **Done** T019 green; `npm run check` green.
 
-**Commit points F:** `US1 T015 REQ-17: overlapping saves, two tabs and leave tests`, `US1 T016 REQ-9: send the pending weight when leaving`.
-
-### Batch G: Deshacer toast and announcements (~350 lines)
-
-- [ ] T017 [US1] E2E, written first and shown red, cites REQ-9, REQ-11, REQ-16, REQ-18, REQ-21, REQ-22 (tests/e2e/metric-dials-peso.spec.ts)
-  - `@smoke` a save of 71.5 shows "Peso guardado: 71.5 kg · Deshacer" in the polite live region, focus unchanged; with `page.clock`: gone at 8 s and "Deshacer" no longer offered; pointer on it from 5 s to 20 s → still shown at 20 s, gone at 23 s; Tab reaches "Deshacer" and the toast stays while focused; the next Tab moves forward in document order (no return loop); closing while focused puts focus on the Peso knob; Alt+T path asserted as the plan's known limit (REQ-9).
-  - Deshacer (REQ-11): 71.0 → 71.5 → Deshacer → 71.0 and dial 71.0; no row today with 72.0 from earlier → no row today and dial 72.0; no weight ever → "—" at 50; 71.0 → 71.5 → 71.2 → Deshacer → 71.5; a stored 28.0 → 28.0; overlapping 71.5 / 72.0 → 71.5; no logs in the period → Adherencia, Calorías and Proteína read "—" again; after it the toast closes and no other toast shows. "Peso, 71.0 kg" is announced (REQ-21); a newer save replaces the toast (REQ-21); the needle glides to the restored value (REQ-22).
-  - Failed Deshacer (`page.route`, `expectIssues`): today stays 71.5, the dial reads 71.5, "No se pudo deshacer. Intenta de nuevo." shows in place of the Deshacer toast, no "Deshacer" offered, `undo-weight` logged without "71.5" or "71.0" (REQ-16). Two tabs: A's Deshacer after B's 72.0 → 71.0 with no error; B shows 72.0 until its reload, then 71.0 (REQ-18).
-  - **Done** `npm run test:e2e:tag -- "@metric-dials-peso"` red for these rows.
-- [ ] T018 [US1] Deshacer toast, restore and the announcement, cites REQ-9, REQ-11, REQ-16, REQ-18, REQ-21, REQ-22 (src/components/nutrio/WeightToast.tsx, src/components/nutrio/PesoTile.tsx, src/components/nutrio/useDailyLogs.ts, src/components/nutrio/dashboard.css)
-  - Plan "Toasts, focus and announcements": `toast.custom` with `dismissible: false` and `data-dismissible="false"` on its focusables; `createPausableTimer`; focus to the knob on close; errors through `toast.error` with id `nt-weight-error`; `useDailyLogs.restoreWeight` applies the returned log or drops today's entry; the hidden `role="status"`.
-  - **Done** T017 green; T010, T013 and T015 still green; `npm run check` green.
-
-**Commit points G:** `US1 T017 REQ-11: failing Deshacer and toast tests`, `US1 T018 REQ-11: Deshacer toast with pause, restore and announcement`.
+**Commit points G:** `US1 T019 REQ-17: overlapping saves, two tabs and leave tests`, `US1 T020 REQ-9: send the pending weight when leaving`.
 
 ### Batch H: story checks
 
-- [ ] T019 [US1] Story checks, cites REQ-1, REQ-22 (no files)
+- [ ] T021 [US1] Story checks, cites REQ-1, REQ-22 (no files)
   - `npm run test:e2e:tag -- @metric-dials-peso`; `npm run test:e2e:smoke`; `npm run check`; `node scripts/spec-check.mjs metric-dials-peso --tests --story US1` (REQ-1 to REQ-22 each cited by a test); no new failure in the T001 files. Screenshots of the Peso card at the five sizes, 390×844, 360×800 and dark into `test-results/` for the review. The full suite runs once for the feature, after US2.
   - **Done** all green.
 
@@ -136,6 +146,6 @@ None: the single detailed story builds its pieces in order.
 
 ## Phase 4: US2 (P3) The goal on the Peso card
 
-- US2 (P3) outline: REQ-23, REQ-24, REQ-25, REQ-26, REQ-27 (goal mark and line, the assistant's reached rule with the planned amendment of `specs/assistant-data-scope/spec.md`, the feature's full e2e run)
+- US2 (P3) outline: REQ-23, REQ-24, REQ-25, REQ-26, REQ-27 (plan "US2 design outline": goal mark, line and links, one `goalReached` rule for card and assistant, the amendment of `specs/assistant-data-scope/spec.md` REQ-19, the feature's full e2e run; detailed before US2's gate)
 
 **Done when:** US2 reviewed and committed.

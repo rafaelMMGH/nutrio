@@ -25,6 +25,8 @@ One line per grilling decision: `<decision>: <reason>`. The spec doesn't repeat 
 - D15 The assistant's reached rule ships in US2 together with the card line, so card and assistant never disagree. This feature owns the amendment of `specs/assistant-data-scope/spec.md` REQ-19 (the old rule is still there; the earlier amendment lived only in the unbuilt `metric-dials`); the edit of that file is a planned task of US2.
 - D16 (user, 2026-11-23) Add a nullable column on `daily_logs` that stores the weight a save replaced: the restore route (REQ-11, REQ-14) verifies on the server that it only restores what today's record held before; REQ-14 keeps its behavior and the "only back to what the record held" rule. Replaces the earlier "no migration" premise; the plan names the column and the migration still needs `npm run db:migrate` approval at its time.
 - D17 (user, 2026-11-23) Hard delete of today's `daily_logs` row on Deshacer is an explicit exception to the soft-delete rule, only when the undone save created the row and it holds nothing else: the table has no `deleted_at` and is not in the Papelera, and a leftover empty row would change Adherencia, Calorías and Proteína (REQ-11). The restore runs in one transaction.
+- D18 (user, 2026-11-23) Two-tab rule for "Deshacer" (REQ-18): with the replaced-weight column (D16) the server rejects a restore when today's weight is no longer the one that save wrote; the tab shows "No se pudo deshacer. Intenta de nuevo." and catches up to the newer weight: an undo must never overwrite newer data. Saves stay last-write-wins.
+- D19 (user, 2026-11-23) On wide screens the − and + buttons sit one on each side of the dial (− left, + right) and the dial stays centered; focus order follows: tabs, −, knob, +. The compact placement is left to the plan (44×44px, − before +).
 
 ### Requirement map (old `metric-dials` id to new)
 
@@ -60,7 +62,8 @@ REQ text and examples are verbatim except: cross-references repointed (old D-num
 
 Items from the tasks' Approvals section that the user approved at the plan gate (date).
 
-- none
+- D16: the user's yes (2026-11-23) for the migration (nullable replaced-weight column on `daily_logs`); applied only at the plan's STOP task, never before.
+- D17: the user's yes (2026-11-23) for the hard-delete exception on Deshacer.
 
 ## Accepted with known issues
 
