@@ -1,7 +1,7 @@
 # Spec: Metric dials
 
 **Lane:** full
-**Status:** implemented, reduced scope (US1 only, e2e 23 of 23 green 2026-11-23; US2 shipped as `metric-dials-goal`; US3 and US4 are deferred to later features, user decision 2026-11-23. Earlier: Gate 2 plan revision 3 approved 2026-11-16; Gate 1 spec approved 2026-11-15)
+**Status:** planned (reopened 2026-11-23 on `feature/metric-dials-peso` for US3 and US4 by the user's request; US1 implemented, US2 shipped as `metric-dials-goal`. Earlier: Gate 1 spec approved 2026-11-15; Gate 2 plan revision 3 approved 2026-11-16. US3 tasks are re-detailed against the code after US2, and need a new plan gate)
 **Version:** 1.5 · **Branch:** alt-dashboard (user's choice; no feature branch) · **Owner:** Rafael Martinez · **Date:** 2026-11-15
 **Supersedes:** §5.5 of `specs/alt-dashboard/plan.md` for the four metric cards (it still describes Calorías and Proteína as real intake that can pass 100%). During implementation that section gets a pointer to this spec; this spec does not edit it. **Amends:** `specs/assistant-data-scope/spec.md` (v1.9.2: REQ-19 links, reached-goal rule and tenth rounding, two Decisions lines).
 
