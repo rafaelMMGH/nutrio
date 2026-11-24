@@ -7,6 +7,7 @@ import DetentDial from "./DetentDial";
 import { showEndLabels } from "./dial-logic";
 import { createGesture, createWeightQueue, pesoLimits, restingValue } from "./peso-logic";
 import { useDialSize } from "./useDialSize";
+import { WeightToast } from "./WeightToast";
 
 type Props = {
   /** The latest saved weight (W), null before the first one. */
@@ -16,19 +17,38 @@ type Props = {
   row: GoalRow | null;
   today: string;
   save: (date: string, kg: number) => Promise<{ replaced_weight_kg: number | null }>;
+  /** Deshacer: puts back the weight the latest save replaced; throws when the server refuses. */
+  restore: (date: string, body: { today: string; weight_kg: number | null }) => Promise<void>;
 };
 
 /**
  * The Peso card: today's weight is turned on the dial (specs/metric-dials-peso). The rules live in peso-logic.ts; this
  * keeps what the dial shows, the limits (frozen while a gesture is under way, REQ-5) and the error toast.
  */
-export function PesoTile({ weight, goal, row, today, save }: Props) {
+export function PesoTile({ weight, goal, row, today, save, restore }: Props) {
   const labelId = useId();
   const tile = useRef<HTMLDivElement>(null);
   const size = useDialSize(tile);
   // Read by the queue, which outlives every render.
-  const latest = useRef({ save, today });
-  latest.current = { save, today };
+  const latest = useRef({ save, restore, today });
+  latest.current = { save, restore, today };
+
+  // The "Peso guardado" toast: a new id per save (a toast dismissed and shown again under one id would vanish with the old one),
+  // closed when a newer save starts, when Deshacer is chosen, when its 8 s run out or when this tile goes.
+  const savedToast = useRef<string | null>(null);
+  const savedCount = useRef(0);
+  // True from a success until the next save, so a refresh does not bring back a toast that expired.
+  const offered = useRef(false);
+  function closeSavedToast() {
+    const id = savedToast.current;
+    if (!id) return;
+    savedToast.current = null;
+    // Focus inside a toast that closes would fall to the page: put it back on the knob.
+    if (document.querySelector("[data-nt-weight-toast]")?.contains(document.activeElement)) tile.current?.querySelector<HTMLElement>('[role="slider"]')?.focus();
+    toast.dismiss(id);
+  }
+  useEffect(() => closeSavedToast, []);
+  const [announcement, setAnnouncement] = useState("");
 
   // What the dial shows: the value being turned, or the queue's (a failed save puts the confirmed one back).
   const [shown, setShown] = useState(weight);
@@ -45,19 +65,51 @@ export function PesoTile({ weight, goal, row, today, save }: Props) {
           throw error;
         }
       },
-      // Deshacer arrives with its toast (T016).
-      restore: () => Promise.reject(new Error("restore is not wired yet")),
-      onChange: (state) => setShown(state.dial),
-      onError: () => toast.error("No se pudo guardar tu peso. Intenta de nuevo.", { id: "nt-weight-error" }),
-      onAnnounce: () => undefined,
+      restore: async (body) => {
+        try {
+          await latest.current.restore(latest.current.today, body);
+        } catch (error) {
+          console.error("[peso]", { op: "undo-weight" }, error);
+          throw error;
+        }
+      },
+      onChange: (state) => {
+        setShown(state.dial);
+        if (!state.undo) {
+          offered.current = false;
+          closeSavedToast();
+        } else if (!offered.current && state.confirmed !== null) {
+          offered.current = true;
+          const id = `nt-weight-saved-${++savedCount.current}`;
+          savedToast.current = id;
+          toast.custom(() => <WeightToast kg={formatKg(state.confirmed as number)} onUndo={() => void queue.undo()} onExpire={closeSavedToast} />, {
+            id,
+            duration: Infinity,
+            dismissible: false,
+          });
+        }
+      },
+      onError: (kind) =>
+        toast.error(kind === "save" ? "No se pudo guardar tu peso. Intenta de nuevo." : "No se pudo deshacer. Intenta de nuevo.", { id: "nt-weight-error" }),
+      onAnnounce: () => setAnnounceTick((tick) => tick + 1),
     }),
   );
   const [gesture] = useState(() => createGesture({ commit: (kg) => queue.submit(kg), saved: () => queue.state.confirmed }));
 
   // The weight a refresh brought (another tab saved, or my own save landed): follow it while nothing of mine is turning.
+  // `announceTick` runs it once more after a successful Deshacer: the restored log can land while the queue is still busy, and
+  // when today had no weight the dial must settle on the earlier one, not on a dash (REQ-11).
+  const [announceTick, setAnnounceTick] = useState(0);
   useEffect(() => {
     if (!gesture.active) queue.adopt(weight);
-  }, [weight, queue, gesture]);
+  }, [weight, queue, gesture, announceTick]);
+
+  // REQ-21: after a Deshacer the name and value are announced. `weight` already holds the restored (or earlier) weight here.
+  useEffect(() => {
+    if (announceTick) setAnnouncement(`Peso, ${weight === null ? "Sin registro de peso" : `${formatKg(weight)} kg`}`);
+    // Only a new Deshacer announces; later changes of `weight` must stay silent.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [announceTick]);
 
   // REQ-5: the limits follow the saved weight, never a turn. A pointer drag has not reached the gesture yet, so it has its own flag.
   const dragging = useRef(false);
@@ -94,6 +146,7 @@ export function PesoTile({ weight, goal, row, today, save }: Props) {
         onSettle={(kg) => gesture.settle(kg)}
       />
       <span id={labelId} className="sr-only">Peso</span>
+      <span role="status" className="sr-only">{announcement}</span>
       <span className="nt-gauge-label" aria-hidden="true">Peso (kg)</span>
       {/* Reserved so US2's goal line adds no height. */}
       <span className="nt-dial-line" aria-hidden="true" />

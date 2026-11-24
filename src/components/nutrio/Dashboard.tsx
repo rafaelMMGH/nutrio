@@ -130,7 +130,7 @@ export function Dashboard({ meals, planCreatedAt, dailyLogs, kcalGoal, proteinPc
           contexts={kpiContexts({ plan: kpiContext.plan, newRecipes: kpiContext.newRecipes, recipes: counts.recipes, pending: counts.pendingGroceries, groceries: kpiContext.groceries })}
           planName={kpiContext.planName}
         />
-        <MetricsCard period={period} onPeriod={setPeriod} metrics={metrics} weightGoal={weightGoal} goalRow={weightGoalRow} today={today} onSaveWeight={logs.saveWeight} />
+        <MetricsCard period={period} onPeriod={setPeriod} metrics={metrics} weightGoal={weightGoal} goalRow={weightGoalRow} today={today} onSaveWeight={logs.saveWeight} onRestoreWeight={logs.restoreWeight} />
         <div className="nt-pair">
           <MealTimeline meals={meals} doneIds={doneIds} hasPlan={planCreatedAt !== null} shownId={shownId} onSelect={(id) => (id === shownId ? advance.cancel() : go(meals.findIndex((meal) => meal.id === id)))} />
           <ComplianceCard counts={planCounts} since={sinceLabel(planStart, today)} hasPlan={planCreatedAt !== null} />

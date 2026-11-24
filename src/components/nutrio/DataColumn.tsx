@@ -71,9 +71,10 @@ type MetricsProps = {
   goalRow: GoalRow | null;
   today: string;
   onSaveWeight: (date: string, kg: number) => Promise<{ replaced_weight_kg: number | null }>;
+  onRestoreWeight: (date: string, body: { today: string; weight_kg: number | null }) => Promise<void>;
 };
 
-export function MetricsCard({ period, onPeriod, metrics, weightGoal, goalRow, today, onSaveWeight }: MetricsProps) {
+export function MetricsCard({ period, onPeriod, metrics, weightGoal, goalRow, today, onSaveWeight, onRestoreWeight }: MetricsProps) {
   const dials = metricReadouts(metrics);
   return (
     <Card tone="black" className="nt-metrics" aria-labelledby="nt-metrics-title">
@@ -88,7 +89,7 @@ export function MetricsCard({ period, onPeriod, metrics, weightGoal, goalRow, to
         <DialTile label="Adherencia" accent="var(--nt-yellow-accent)" dial={dials.adherence} longestReadout={4} />
         <DialTile label="Calorías" accent="var(--nt-sky-accent)" dial={dials.calories} longestReadout={estimateLength(dials.calories)} />
         <DialTile label="Proteína" accent="var(--nt-dial-white)" dial={dials.protein} longestReadout={estimateLength(dials.protein)} />
-        <PesoTile weight={metrics.weight.current} goal={weightGoal} row={goalRow} today={today} save={onSaveWeight} />
+        <PesoTile weight={metrics.weight.current} goal={weightGoal} row={goalRow} today={today} save={onSaveWeight} restore={onRestoreWeight} />
       </div>
     </Card>
   );

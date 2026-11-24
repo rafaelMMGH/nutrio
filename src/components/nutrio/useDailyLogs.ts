@@ -70,5 +70,17 @@ export function useDailyLogs(serverLogs: ServerLog[], refresh: () => void) {
       })
     );
 
-  return { get: (date: string) => logs[date] ?? EMPTY_LOG, list: () => Object.entries(logs).map(([date, log]) => ({ date, ...log })), save, setMeal, saveWeight };
+  // Deshacer: applies the weight the server put back (the day's other data stays), or drops the day when the save had created it.
+  // Throws on 400, 409 (another tab saved since) and 500; the refresh that follows lets this tab catch up.
+  const restoreWeight = (date: string, body: { today: string; weight_kg: number | null }): Promise<void> =>
+    tracked(() =>
+      saves.run(date, async () => {
+        const { log } = await send(`/api/daily-logs/${date}/weight-restore`, "POST", body);
+        if (log) latest.current = { ...latest.current, [date]: { ...(latest.current[date] ?? EMPTY_LOG), weight_kg: log.weight_kg } };
+        else latest.current = Object.fromEntries(Object.entries(latest.current).filter(([key]) => key !== date));
+        setLogs(latest.current);
+      })
+    );
+
+  return { get: (date: string) => logs[date] ?? EMPTY_LOG, list: () => Object.entries(logs).map(([date, log]) => ({ date, ...log })), save, setMeal, saveWeight, restoreWeight };
 }

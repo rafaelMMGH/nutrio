@@ -336,3 +336,33 @@ html.dark:not(:has([data-theme-lock])) .nt-plate-dish { background: radial-gradi
   .nt-prep { transition: none; }
   .nt-prep:hover { translate: none; }
 }
+
+/* "Peso guardado" toast (WeightToast): a headless sonner toast, so it carries its own look from sonner's theme variables. */
+.nt-weight-toast {
+  box-sizing: border-box;
+  width: var(--width, 356px);
+  max-width: calc(100vw - 32px);
+  padding: 16px;
+  border: 1px solid var(--normal-border);
+  border-radius: var(--border-radius, 8px);
+  background: var(--normal-bg);
+  color: var(--normal-text);
+  font-size: 13px;
+  line-height: 1.4;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.1);
+}
+.nt-weight-toast p { margin: 0; }
+.nt-weight-toast button {
+  display: inline-block;
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+  border-radius: 4px;
+}
+.nt-weight-toast button:active { transform: scale(0.97); }
+.nt-weight-toast button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
