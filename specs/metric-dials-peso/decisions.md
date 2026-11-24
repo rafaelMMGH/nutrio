@@ -23,6 +23,8 @@ One line per grilling decision: `<decision>: <reason>`. The spec doesn't repeat 
 - D13 [D18r/s] The dial stays usable while a save is in flight (latest value wins); with two tabs the last write wins.
 - D14 [D16 part] The modal and the old ring gauge (`WeightDialog`, `RadialGauge`) are removed once nothing uses them (REQ-1).
 - D15 The assistant's reached rule ships in US2 together with the card line, so card and assistant never disagree. This feature owns the amendment of `specs/assistant-data-scope/spec.md` REQ-19 (the old rule is still there; the earlier amendment lived only in the unbuilt `metric-dials`); the edit of that file is a planned task of US2.
+- D16 (user, 2026-11-23) Add a nullable column on `daily_logs` that stores the weight a save replaced: the restore route (REQ-11, REQ-14) verifies on the server that it only restores what today's record held before; REQ-14 keeps its behavior and the "only back to what the record held" rule. Replaces the earlier "no migration" premise; the plan names the column and the migration still needs `npm run db:migrate` approval at its time.
+- D17 (user, 2026-11-23) Hard delete of today's `daily_logs` row on Deshacer is an explicit exception to the soft-delete rule, only when the undone save created the row and it holds nothing else: the table has no `deleted_at` and is not in the Papelera, and a leftover empty row would change Adherencia, Calorías and Proteína (REQ-11). The restore runs in one transaction.
 
 ### Requirement map (old `metric-dials` id to new)
 
@@ -38,9 +40,9 @@ REQ text and examples are verbatim except: cross-references repointed (old D-num
 ### Context changes from shipped US1 and US2 (premises only, no REQ behavior changed)
 
 - Overview: the modal edits the goal no more (`metric-dials-goal` removed "Meta (kg)"; it still holds "Peso de hoy (kg)" and its title "Peso y meta"); the goal history, direction and "Meta de peso" exist; the Peso tile is still the old ring (`GaugeTile` with `RadialGauge`, % from `weight.ratio`).
-- Overview and Approvals: no migration and no dependency (the history table and `motion` are already in); the source's delivery notes on story order, migration and the goal's new home are dropped.
+- Overview and Approvals: no dependency (`motion` is already in); the migration premise was dropped in 1.1 (D16); the source's delivery notes on story order, migration and the goal's new home are dropped.
 - Non-goals: the goal form and history are done, not part of this feature.
-- Source Always ask (dependency, migration) becomes Approvals: none, plus the API contract and the assistant amendment.
+- Source Always ask (dependency, migration) becomes Approvals: no dependency; migration and hard-delete exception added in 1.1 (D16, D17); plus the API contract and the assistant amendment.
 - Source "freeze lifted for this feature only" (D16) and the Android/e2e remarks for US1/US2 are not carried: the e2e freeze is a project state, not a requirement; Test expectations still require rewriting the tests this breaks.
 
 ## Constraints for the planner

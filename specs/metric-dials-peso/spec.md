@@ -2,13 +2,13 @@
 
 **Lane:** full
 **Status:** approved (Gate 1 approved by the user 2026-11-23)
-**Version:** 1.0 · **Branch:** feature/metric-dials-peso · **Owner:** Rafael Martinez
+**Version:** 1.1 · **Branch:** feature/metric-dials-peso · **Owner:** Rafael Martinez
 
 > Budget: ~150 lines. Third of three features split from `specs/metric-dials/spec.md` (US3 and US4 there; US1 and US2 are built, the latter as `metric-dials-goal`). UI copy is quoted in Spanish (Mexico). W = the latest saved weight, G = the active goal. "The modal" is today's weight dialog. `metric-dials` REQ-n means a requirement of that spec; old-to-new ids are in decisions.md.
 
 ## Overview
 
-The three other metric cards are already read-only dials and the goal already lives in Configuración with a direction and a per-month history, but the Peso card is still the old ring: weight is typed into a modal and the ring shows a % progress. This feature makes Peso a dial: today's weight is edited by turning it (0.1 kg steps) with limits that fit the situation, one save per gesture and "Deshacer", and the modal goes away (US1). Then the Peso card shows the goal as a mark and a line under the dial, and the assistant counts the goal as reached by the same direction rule (US2). No new table or dependency is needed.
+The three other metric cards are already read-only dials and the goal already lives in Configuración with a direction and a per-month history, but the Peso card is still the old ring: weight is typed into a modal and the ring shows a % progress. This feature makes Peso a dial: today's weight is edited by turning it (0.1 kg steps) with limits that fit the situation, one save per gesture and "Deshacer", and the modal goes away (US1). Then the Peso card shows the goal as a mark and a line under the dial, and the assistant counts the goal as reached by the same direction rule (US2). No new table or dependency is needed; one nullable column on the daily record lets the server check "Deshacer" (Approvals).
 
 ## Goals / Non-goals
 
@@ -156,13 +156,15 @@ As the user, I want to see my goal and how far I am so that I know where I stand
 | Version | Date | Change |
 |---|---|---|
 | 1.0 | 2026-11-23 | Initial spec, split from `specs/metric-dials/spec.md` US3 and US4 (27 REQs renumbered; map in decisions.md) |
+| 1.1 | 2026-11-23 | MINOR: Approvals add a migration (a column for the replaced weight, so the server verifies "Deshacer", REQ-11/REQ-14) and the hard delete of today's record on Deshacer as an authorized exception to soft delete (D16, D17); no REQ behavior changed |
 
 ## Approvals
 
 Needed at the plan gate (Always ask):
 
 - Dependencies: none (`motion` and the dial came with `metric-dials` US1).
-- Migrations: none (the history table exists from `metric-dials-goal`).
+- Migrations: authorized by the user (2026-11-23): a nullable column on the daily record for the replaced weight (the plan names it), so the restore of REQ-14 can verify on the server that it only restores what today's record held before the save (D16).
+- Storage exception: authorized by the user (2026-11-23): on Deshacer, today's daily record is hard-deleted, only when the undone save created it and it holds nothing else (it has no `deleted_at` and is not in the Papelera); the restore runs in one transaction (D17).
 - Env/CI: none.
 - API contract: new weights limited to 30–150 in 0.1 steps on the server, and a new restore operation for "Deshacer" (REQ-14); the plan names it.
 - Amendment to apply: this feature edits `specs/assistant-data-scope/spec.md` REQ-19 (reached-by-direction rule, tenths rounding, drop "Te faltan 0 kg", direction per `metric-dials-goal` REQ-7) as a task of US2, with the assistant code change (REQ-26); that file still holds the old rule until then.
