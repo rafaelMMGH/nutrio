@@ -139,7 +139,7 @@ None: the single detailed story builds its pieces in order.
 
 ### Batch H: story checks
 
-- [ ] T021 [US1] Story checks, cites REQ-1, REQ-22 (no files)
+- [x] T021 [US1] Story checks, cites REQ-1, REQ-22 (no files)
   - `npm run test:e2e:tag -- @metric-dials-peso`; `npm run test:e2e:smoke`; `npm run check`; `node scripts/spec-check.mjs metric-dials-peso --tests --story US1` (REQ-1 to REQ-22 each cited by a test); no new failure in the T001 files. Screenshots of the Peso card at the five sizes, 390×844, 360×800 and dark into `test-results/` for the review. The full suite runs once for the feature, after US2.
   - **Done** all green.
 
