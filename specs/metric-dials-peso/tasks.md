@@ -126,7 +126,7 @@ None: the single detailed story builds its pieces in order.
 
 ### Batch G: overlapping saves, two tabs, leaving (~250 lines)
 
-- [ ] T019 [US1] E2E, cites REQ-9, REQ-17, REQ-18 (tests/e2e/metric-dials-peso.spec.ts)
+- [x] T019 [US1] E2E, cites REQ-9, REQ-17, REQ-18 (tests/e2e/metric-dials-peso.spec.ts)
   - In flight (first PUT held with `page.route`): turning to 72.0 shows 72.0 throughout; both succeed → 72.0 stored, one row; first fails and second succeeds → dial 72.0, stored 72.0, error toast; first succeeds and second fails → dial 71.5, stored 71.5, error toast; both fail → 71.0 (REQ-17). Two tabs (two pages of one context) with 71.0: A saves 71.5, then B 72.0 → stored 72.0; A shows 71.5 until its reload, then 72.0; no error in either (REQ-18).
   - Leaving: ArrowUp, then another app page opened 200 ms later → the PUT is sent at once; leaving during a coast sends the target; a failed flush shows no toast and logs `flush-weight` without the value (REQ-9, NFR Privacy).
   - The REQ-17 and REQ-18 rows exercise the queue already wired in T014: each is shown red once by breaking it temporarily (always revert on failure; no coalescing), noted in the batch report, then restored. The leave rows are red until T020.

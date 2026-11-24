@@ -1,4 +1,4 @@
-import type { APIRequestContext, Locator, Page } from "@playwright/test";
+import type { APIRequestContext, Locator, Page, Route } from "@playwright/test";
 import { sql } from "./database";
 import { chatUserId, clearGoalRows, createChatUser, deleteChatUser, expect, seedLogs, setGoalRow, setGoals, test } from "./assistant-helpers";
 import { expectIssues } from "./fixtures";
@@ -1147,6 +1147,161 @@ test.describe("glide @metric-dials-peso", () => {
       expect(back.length, `glide back: ${angles.map((a) => a.toFixed(1)).join(" ")}`).toBeGreaterThan(0);
       expect(Math.abs((await needleAngle(chat)) - from), "back where it started").toBeLessThan(0.5);
       await expect(readout(chat)).toHaveText("71.0");
+    });
+  });
+});
+
+/* ---------- Overlapping saves, two tabs, leaving (US1: REQ-9, REQ-17, REQ-18) ---------- */
+
+const saveFailed = (page: Page) => page.getByText("No se pudo guardar tu peso. Intenta de nuevo.");
+const chefLink = (page: Page) => page.getByRole("link", { name: /Chef's selection/ });
+
+/**
+ * Holds the first weight PUT, turns to 72.0 meanwhile (the first save is 71.5), then lets the first finish as `first` says;
+ * the second (which only starts then, one request at a time) ends as `second` says. Returns what the dial showed on the way.
+ */
+async function overlap(page: Page, first: "ok" | "fail", second: "ok" | "fail") {
+  const outcome = { ok: (route: Route) => route.continue(), fail: (route: Route) => route.fulfill({ status: 500, body: "{}" }) };
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  let sent = 0;
+  await page.route("**/api/daily-logs/*", async (route) => {
+    if (route.request().method() !== "PUT") return route.continue();
+    if (++sent === 1) {
+      await gate;
+      return outcome[first](route);
+    }
+    return outcome[second](route);
+  });
+  await slider(page).focus();
+  const firstSent = page.waitForRequest((r) => r.method() === "PUT" && r.url().includes("/api/daily-logs/"));
+  for (let press = 0; press < 5; press++) await page.keyboard.press("ArrowUp");
+  await firstSent;
+  for (let press = 0; press < 5; press++) await page.keyboard.press("ArrowUp");
+  // The dial follows the turn while the first save is still in flight.
+  await expect(readout(page)).toHaveText("72.0");
+  await page.waitForTimeout(800);
+  await expect(readout(page)).toHaveText("72.0");
+  expect(sent, "the later turn waits for the first request").toBe(1);
+  release();
+}
+
+test.describe("overlapping saves @metric-dials-peso", () => {
+  test("metric-dials-peso/REQ-17 both saves succeed: the dial shows 72.0 throughout and 72.0 is stored in one row", async ({ chat }) => {
+    scenario({ weight: 71.0 });
+    await open(chat);
+    await overlap(chat, "ok", "ok");
+    await expect.poll(storedToday).toBe("72");
+    await expect(readout(chat)).toHaveText("72.0");
+    expect(todayRows()).toBe(1);
+    expect(await saveFailed(chat).count(), "no error toast").toBe(0);
+  });
+
+  test.describe("a failure", () => {
+    test.use({ expectedIssues: expectIssues(/PUT \/api\/daily-logs\/.* → 500/, /Failed to load resource.*500/, /\[peso\]/) });
+
+    test("metric-dials-peso/REQ-17 the first fails and the second succeeds: the dial stays 72.0, 72.0 is stored and the error shows", async ({ chat }) => {
+      scenario({ weight: 71.0 });
+      await open(chat);
+      await overlap(chat, "fail", "ok");
+      await expect.poll(storedToday).toBe("72");
+      await expect(readout(chat)).toHaveText("72.0");
+      await expect(saveFailed(chat)).toBeVisible();
+    });
+
+    test("metric-dials-peso/REQ-17 the first succeeds and the second fails: the dial returns to 71.5, 71.5 is stored and the error shows", async ({ chat }) => {
+      scenario({ weight: 71.0 });
+      await open(chat);
+      await overlap(chat, "ok", "fail");
+      await expect(saveFailed(chat)).toBeVisible();
+      await expect(readout(chat)).toHaveText("71.5");
+      expect(storedToday()).toBe("71.5");
+    });
+  });
+
+  test.describe("two failures", () => {
+    // Two failed requests: the list is a multiset, so every pattern is declared twice.
+    test.use({ expectedIssues: expectIssues(/PUT \/api\/daily-logs\/.* → 500/, /PUT \/api\/daily-logs\/.* → 500/, /Failed to load resource.*500/, /Failed to load resource.*500/, /\[peso\]/, /\[peso\]/) });
+
+    test("metric-dials-peso/REQ-17 both fail: the dial returns to 71.0, nothing is stored and the error shows", async ({ chat }) => {
+      scenario({ weight: 71.0 });
+      await open(chat);
+      await overlap(chat, "fail", "fail");
+      await expect(saveFailed(chat)).toBeVisible();
+      await expect(readout(chat)).toHaveText("71.0");
+      expect(todayRows()).toBe(0);
+    });
+  });
+
+  test("metric-dials-peso/REQ-18 two tabs: A saves 71.5, then B saves 72.0; 72.0 is stored, A shows 71.5 until it reloads, then 72.0, with no error in either", async ({ chat, chatContext }) => {
+    scenario({ weight: 71.0 });
+    await open(chat);
+    const other = await chatContext.newPage();
+    await open(other);
+    await keySave(chat, 5);
+    await expect.poll(storedToday).toBe("71.5");
+    await expect(chat.getByText("Peso guardado: 71.5 kg")).toBeVisible();
+    await chat.waitForTimeout(500);
+    // Not retried: a toast that shows and then expires must still fail this.
+    expect(await chat.getByText(/No se pudo/).count(), "no error in tab A").toBe(0);
+    await keySave(other, 10);
+    await expect.poll(storedToday).toBe("72");
+    await expect(other.getByText("Peso guardado: 72.0 kg")).toBeVisible();
+    await other.waitForTimeout(500);
+    expect(await other.getByText(/No se pudo/).count(), "no error in tab B").toBe(0);
+    await expect(readout(chat)).toHaveText("71.5");
+    await expect(readout(other)).toHaveText("72.0");
+    await open(chat);
+    await expect(readout(chat)).toHaveText("72.0");
+  });
+});
+
+test.describe("leaving the page @metric-dials-peso", () => {
+  test("metric-dials-peso/REQ-9 ArrowUp, then another app page 200 ms later: the PUT goes out at once, before the 600 ms pause ends", async ({ chat }) => {
+    scenario({ weight: 71.0 });
+    await openOnClock(chat);
+    const puts = trackPuts(chat);
+    await slider(chat).focus();
+    await chat.keyboard.press("ArrowUp");
+    await chat.clock.runFor(200);
+    await chefLink(chat).click();
+    await expect.poll(() => puts.length).toBe(1);
+    expect(puts[0].body).toEqual({ weight_kg: 71.1 });
+    await expect.poll(storedToday).toBe("71.1");
+  });
+
+  test("metric-dials-peso/REQ-9 leaving during a coast sends the value the needle is heading to", async ({ chat }) => {
+    scenario({ weight: 71.0 });
+    await openOnClock(chat);
+    const puts = trackPuts(chat);
+    // A fast release: the needle coasts, and the clock is paused, so it is still coasting when the page is left.
+    await drag(chat, degreesFor(2, 10), { hold: false });
+    await chefLink(chat).click();
+    await expect.poll(() => puts.length).toBe(1);
+    const sent = puts[0].body.weight_kg as number;
+    expect(sent).toBeGreaterThan(71.0);
+    expect(Math.round(sent * 10)).toBe(sent * 10);
+  });
+
+  test.describe("a failed flush", () => {
+    test.use({ expectedIssues: expectIssues(/PUT \/api\/daily-logs\/.* → 500/, /Failed to load resource.*500/, /\[peso\]/) });
+
+    test("metric-dials-peso/REQ-9 shows no toast and logs flush-weight without the value", async ({ chat }) => {
+      scenario({ weight: 71.0 });
+      await openOnClock(chat);
+      const logged: string[] = [];
+      chat.on("console", (message) => message.type() === "error" && logged.push(message.text()));
+      await chat.route("**/api/daily-logs/*", (route) => (route.request().method() === "PUT" ? route.fulfill({ status: 500, body: "{}" }) : route.continue()));
+      await slider(chat).focus();
+      await chat.keyboard.press("ArrowUp");
+      await chefLink(chat).click();
+      await expect.poll(() => logged.some((line) => line.includes("[peso]"))).toBe(true);
+      const peso = logged.filter((line) => line.includes("[peso]"));
+      expect(peso.some((line) => line.includes("flush-weight")), `logged: ${logged.join(" | ")}`).toBe(true);
+      expect(peso.join(" ")).not.toMatch(/71\.1|71\.0/);
+      // The page clock is paused: let sonner's timers run, then look once (a toast that shows and expires must still fail).
+      await chat.clock.runFor(500);
+      expect(await saveFailed(chat).count(), "no error toast").toBe(0);
     });
   });
 });
