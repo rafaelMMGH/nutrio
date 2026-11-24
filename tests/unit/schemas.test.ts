@@ -58,5 +58,5 @@ test("metric-dials-peso/REQ-14 the restore takes 20-400 with any decimals or nul
   const restore = (weight_kg: unknown, today: unknown = "2026-11-23") => weightRestoreSchema.safeParse({ today, weight_kg }).success;
   for (const weight of [28.0, 28.04, 20, 400, null]) assert.equal(restore(weight), true, String(weight));
   for (const weight of [19.9, 500]) assert.equal(restore(weight), false, String(weight));
-  for (const today of ["23-11-2026", "", 5, undefined]) assert.equal(restore(71, today), false, String(today));
+  for (const today of ["23-11-2026", "", 5, null]) assert.equal(restore(71, today), false, String(today));
 });

@@ -72,8 +72,21 @@ export const isoDateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Fecha inva
 export const dailyLogSchema = z.object({
   meals_done: z.array(z.string().min(1)).max(20).optional(),
   water_glasses: z.coerce.number().int().min(0).max(20).optional(),
-  weight_kg: z.number().min(20, "Peso invalido").max(400, "Peso invalido").nullable().optional(),
+  // New weights: 30-150 kg in tenths, rejected rather than rounded (metric-dials-peso REQ-14).
+  weight_kg: z
+    .number()
+    .min(GOAL_MIN, "Peso invalido")
+    .max(GOAL_MAX, "Peso invalido")
+    .refine(isTenths, "Peso invalido")
+    .nullable()
+    .optional(),
   exercised: z.boolean().optional()
+});
+
+// The Deshacer restore stores what the record held before, so it keeps the old 20-400 bound and any decimals (REQ-14).
+export const weightRestoreSchema = z.object({
+  today: isoDateSchema,
+  weight_kg: z.number().min(20, "Peso invalido").max(400, "Peso invalido").nullable()
 });
 
 // A weight goal is saved together with its direction and the month it applies to; `null` removes it (metric-dials-goal REQ-13).
