@@ -33,6 +33,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { pageStep, snap } from "./dial-logic";
 import "./detent-dial.css";
 
 // The dial sweeps 270°, from 7:30 to 4:30 on a clock face.
@@ -70,10 +71,6 @@ function damp(distance: number, max: number) {
 
 function clamp(value: number, min: number, max: number) {
   return Math.min(Math.max(value, min), max);
-}
-
-function snap(value: number, min: number, step: number) {
-  return Number((Math.round((value - min) / step) * step + min).toFixed(10));
 }
 
 function polar(cx: number, cy: number, radius: number, angle: number) {
@@ -363,7 +360,7 @@ export default function DetentDial({
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    const big = Math.max(step, snap(range / 10, 0, step));
+    const big = pageStep(min, max, step);
     const keySteps: Record<string, number> = {
       ArrowUp: step,
       ArrowRight: step,

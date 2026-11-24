@@ -29,13 +29,13 @@ None: the single detailed story builds its pieces in order.
 
 ### Batch A: limits and steps, pure (~250 lines)
 
-- [ ] T002 [US1] Unit tests, red, cites REQ-3, REQ-4, REQ-6, REQ-7, REQ-8, REQ-9 (tests/unit/peso-logic.test.ts, tests/unit/dial-logic.test.ts)
+- [x] T002 [US1] Unit tests, red, cites REQ-3, REQ-4, REQ-6, REQ-7, REQ-8, REQ-9 (tests/unit/peso-logic.test.ts, tests/unit/dial-logic.test.ts)
   - `pesoLimits`: every REQ-4 example (no W no G 30–150; no W Aumentar 70 → 30–75, 148 → 30–150; Disminuir 70 → 65–150, 32 → 30–150; W 74.5 → 69.5–79.5; W 32 → 30–37; 148 → 143–150; 30 → 30–35 not widened; Aumentar 80 with W 74.5 → 69.5–85, W 82 → 77–87; Disminuir 70 with W 80 → 65–85, 68 → 63–73; W 33 Disminuir 32 → 30–38; W 25 → 30–35; 27 → 30–35; 25 Aumentar 70 → 30–75; 155 and 160 → 145–150) and W 74.45 → 69.5–79.5 (tenths). REQ-6: W 28.0 → 30–35, 25.0 Aumentar 70 → 30–75, 160.5 → 145–150, each with the needle clamped to the end.
   - `restingValue`: 50; 65 for Disminuir 70; 45 for Aumentar 40 (REQ-3). `pageStep`: 66–76 → 1.0, 30–35 → 0.5, 69.5–85 → 1.6, never below one step (REQ-7).
   - `savesNothing`: never moved; moved and back to the stored 71.0; stored 70.04 and end 70.0; no weight, moved, end 50.0 → saves; stored 28.0, needle 30, moved, end 30.0 → saves (REQ-9).
   - `createHold` under `mock.timers` (two uses: − and +): a press then hold for 1,050 ms gives 8 steps (0, 400, 500 … 1,000 ms); stops at the limit (REQ-8).
   - **Done** red for the missing functions.
-- [ ] T003 [US1] Limits, resting value, page step, no-op rule and hold, cites REQ-3, REQ-4, REQ-6, REQ-7, REQ-8, REQ-9 (src/components/nutrio/peso-logic.ts, src/components/nutrio/dial-logic.ts, src/components/nutrio/DetentDial.tsx)
+- [x] T003 [US1] Limits, resting value, page step, no-op rule and hold, cites REQ-3, REQ-4, REQ-6, REQ-7, REQ-8, REQ-9 (src/components/nutrio/peso-logic.ts, src/components/nutrio/dial-logic.ts, src/components/nutrio/DetentDial.tsx)
   - Plan "Interfaces" `peso-logic.ts`; limits in integer tenths through `toTenths`; `DetentDial` `handleKeyDown` calls `pageStep` (same result as today). No React, `next/*` or Prisma imports in the logic file.
   - **Done** `npx tsx --test tests/unit/peso-logic.test.ts tests/unit/dial-logic.test.ts` green; `npm run check` green.
 

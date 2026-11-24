@@ -35,3 +35,13 @@ export function showEndLabels(d: number, longestEndLabel: number) {
 export function aboveFont(contentWidth: number, n: number, fMax: number) {
   return Math.max(ABOVE_MIN, Math.min(fMax, contentWidth / (DIAL_C * n)));
 }
+
+/** Nearest notch of a dial that starts at min and moves in steps; toFixed drops float noise (0.1 + 0.2). */
+export function snap(value: number, min: number, step: number) {
+  return Number((Math.round((value - min) / step) * step + min).toFixed(10));
+}
+
+/** PageUp/PageDown distance: a tenth of the visible scale, rounded to the step, never under one step (REQ-7). */
+export function pageStep(min: number, max: number, step: number) {
+  return Math.max(step, snap((max - min) / 10, 0, step));
+}

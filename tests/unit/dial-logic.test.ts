@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { DIAL_C, END_LABEL_MIN_D, F_MIN, aboveFont, inKnobFont, readoutPlacement, showEndLabels } from "@/components/nutrio/dial-logic";
+import { DIAL_C, END_LABEL_MIN_D, F_MIN, aboveFont, inKnobFont, pageStep, readoutPlacement, showEndLabels } from "@/components/nutrio/dial-logic";
 
 // Constants from plan.md "Chosen (T006)": option (c), F_min 10px, c = 0.42 em per character.
 test("constants recorded at T006", () => {
@@ -46,4 +46,16 @@ test("a readout above the dial fits the tile width, capped at F_max and never be
   assert.ok(aboveFont(112, 13, 26) >= 14);
   assert.equal(aboveFont(400, 4, 32), 32);
   assert.equal(aboveFont(60, 13, 26), 14);
+});
+
+// metric-dials-peso/REQ-7: PageUp/PageDown move a tenth of the visible scale, rounded to the step, never under one step.
+test("metric-dials-peso/REQ-7 pageStep is a tenth of the scale, rounded to the step", () => {
+  assert.equal(pageStep(66, 76, 0.1), 1);
+  assert.equal(pageStep(30, 35, 0.1), 0.5);
+  assert.equal(pageStep(69.5, 85, 0.1), 1.6);
+});
+
+test("metric-dials-peso/REQ-7 pageStep is never below one step", () => {
+  assert.equal(pageStep(0, 0.5, 0.1), 0.1);
+  assert.equal(pageStep(0, 1, 1), 1);
 });
