@@ -153,13 +153,6 @@
 .nt-tabs button.is-active { background: var(--nt-ink); color: var(--nt-on-ink); border-color: var(--nt-ink); }
 .nt-tabs.on-ink button.is-active { background: #fff; color: #0e0e10; border-color: #fff; }
 
-.nt-gauge { display: block; }
-.nt-gauge-tick { stroke: #6b6e76; stroke-width: 1.4; stroke-linecap: round; }
-.nt-gauge-ring { fill: none; stroke: #3a3b40; stroke-width: 0.8; stroke-dasharray: 1.5 2.5; }
-.nt-gauge-disc { fill: #232428; }
-.nt-gauge-needle { stroke: #6b6e76; stroke-width: 1; stroke-dasharray: 2 2; }
-.nt-gauge-hub { fill: #fff; }
-
 .nt-dots { display: inline-flex; gap: 6px; }
 .nt-dots-group { display: inline-flex; gap: 2px; }
 .nt-dots-col { display: inline-grid; grid-template-rows: repeat(var(--rows), 3px); gap: 2px; }

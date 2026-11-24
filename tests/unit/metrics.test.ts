@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { dashboardMetrics, periodStart, prepMinutes, recipeRating } from "../../src/lib/metrics";
 
 const slots = ["a", "b", "c", "d"];
-const base = { slotIds: slots, today: "2026-11-14", kcalGoal: 2000, proteinPct: 20, weightGoal: 70 };
+const base = { slotIds: slots, today: "2026-11-14", kcalGoal: 2000, proteinPct: 20 };
 // 2026-11-14 is a Saturday: the week starts Monday 2026-11-09.
 const logs = [
   { date: "2026-10-01", meals_done: ["a"], weight_kg: 80 },
@@ -43,7 +43,7 @@ test("no data in the period gives nulls", () => {
 });
 
 test("missing goals give nulls but keep the current weight", () => {
-  const m = dashboardMetrics({ ...base, logs, period: "week", kcalGoal: null, weightGoal: null });
+  const m = dashboardMetrics({ ...base, logs, period: "week", kcalGoal: null });
   assert.equal(m.calories.ratio, null);
   assert.equal(m.protein.ratio, null);
   assert.equal(m.weight.current, 75);
@@ -81,7 +81,7 @@ function readoutsFor(done: number, planned = 32, kcalGoal: number | null = 1850,
     return { date, meals_done: slots.slice(0, take) };
   });
   const today = `2026-11-${String(6 + days).padStart(2, "0")}`;
-  const metrics = dashboardMetrics({ logs, slotIds: slots, today, period: "all", kcalGoal, proteinPct, weightGoal: null });
+  const metrics = dashboardMetrics({ logs, slotIds: slots, today, period: "all", kcalGoal, proteinPct });
   return metricReadouts(metrics);
 }
 
@@ -91,7 +91,7 @@ test("REQ-3: Adherencia reads the rounded percentage and how many meals", () => 
   assert.equal(adherence.line, "25 de 32 comidas");
   assert.equal(readoutsFor(26).adherence.readout, "81%");
   assert.equal(readoutsFor(26).adherence.line, "26 de 32 comidas");
-  const one = metricReadouts(dashboardMetrics({ logs: [{ date: "2026-11-14", meals_done: ["a"] }], slotIds: ["a"], today: "2026-11-14", period: "all", kcalGoal: null, proteinPct: null, weightGoal: null }));
+  const one = metricReadouts(dashboardMetrics({ logs: [{ date: "2026-11-14", meals_done: ["a"] }], slotIds: ["a"], today: "2026-11-14", period: "all", kcalGoal: null, proteinPct: null }));
   assert.equal(one.adherence.readout, "100%");
   assert.equal(one.adherence.line, "1 de 1 comida");
 });
@@ -105,7 +105,7 @@ test("REQ-4, REQ-5: Calorías and Proteína use the unrounded fraction; the unit
 });
 
 test("REQ-6: no logs read “—” with the needle at 0; no target drops the meta line; zeros keep their lines", () => {
-  const empty = metricReadouts(dashboardMetrics({ logs: [], slotIds: slots, today: "2026-11-14", period: "week", kcalGoal: 1850, proteinPct: 20, weightGoal: null }));
+  const empty = metricReadouts(dashboardMetrics({ logs: [], slotIds: slots, today: "2026-11-14", period: "week", kcalGoal: 1850, proteinPct: 20 }));
   for (const dial of [empty.adherence, empty.calories, empty.protein]) {
     assert.equal(dial.readout, "—");
     assert.equal(dial.value, 0);
@@ -143,7 +143,7 @@ test("REQ-43: meter values and value text, with units, built from the strings th
 });
 
 test("REQ-43: without data the meter is 0–100 at 0 and reads “Sin datos”", () => {
-  const empty = metricReadouts(dashboardMetrics({ logs: [], slotIds: slots, today: "2026-11-14", period: "week", kcalGoal: null, proteinPct: null, weightGoal: null }));
+  const empty = metricReadouts(dashboardMetrics({ logs: [], slotIds: slots, today: "2026-11-14", period: "week", kcalGoal: null, proteinPct: null }));
   const noTarget = readoutsFor(25, 32, null, null);
   for (const dial of [empty.adherence, empty.calories, empty.protein, noTarget.calories, noTarget.protein]) {
     assert.deepEqual([dial.min, dial.max, dial.value], [0, 100, 0]);

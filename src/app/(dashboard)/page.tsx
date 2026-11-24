@@ -5,12 +5,16 @@ import { dishRecipes } from "@/lib/domain/plans";
 import { countSince, planContext } from "@/lib/kpis";
 import { dashboardSummary, listPlans, listShoppingLists, loadFor } from "@/lib/domain/queries";
 import { getPageSession } from "@/lib/server/session";
+import { prisma } from "@/lib/storage/pg";
+import { latestRow, type Direction } from "@/lib/weight-goal";
 
 export const metadata: Metadata = { title: "Inicio · NUTRIO" };
 
 export default async function HomePage() {
   const { user } = await getPageSession();
   const db = await loadFor(user, "dashboard", "cart", "shoppingLists", "plans");
+  // The goal history gives the direction of the weight goal (as the settings page reads it).
+  const goalRows = await prisma.weightGoalMonth.findMany({ where: { user_id: user.id }, orderBy: { seq: "asc" } });
   const now = new Date();
   const summary = dashboardSummary(db, user.id);
   // Pending groceries: unchecked items of the newest shopping list; without a list, what is in the cart.
@@ -28,6 +32,7 @@ export default async function HomePage() {
       kcalGoal={summary.schedule?.kcal_goal ?? null}
       proteinPct={summary.schedule?.protein_pct ?? null}
       weightGoal={user.weight_goal_kg ?? null}
+      weightGoalRow={latestRow(goalRows.map((item) => ({ year: item.year, month: item.month, goal_kg: item.goal_kg, direction: item.direction as Direction })))}
       counts={{ plans, recipes: summary.recipesCount, pendingGroceries }}
       kpiContext={{ plan: planContext({ createdAt: summary.activePlan?.created_at ?? null, plans }, now), planName: summary.activePlan?.name ?? null, newRecipes, groceries }}
     />

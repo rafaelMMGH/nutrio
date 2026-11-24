@@ -58,5 +58,17 @@ export function useDailyLogs(serverLogs: ServerLog[], refresh: () => void) {
   const save = (date: string, patch: Partial<DayLog>) => tracked(() => saves.save(date, patch));
   const setMeal = (date: string, mealId: string, done: boolean) => tracked(() => saves.setMeal(date, mealId, done));
 
-  return { get: (date: string) => logs[date] ?? EMPTY_LOG, list: () => Object.entries(logs).map(([date, log]) => ({ date, ...log })), save, setMeal };
+  // A weight is not optimistic (metric-dials-peso): the log, and with it the limits and the other readouts, change only once the
+  // server confirms. It goes through the same per-date chain as the meals and throws on failure; the tile reports it.
+  const saveWeight = (date: string, kg: number): Promise<{ replaced_weight_kg: number | null }> =>
+    tracked(() =>
+      saves.run(date, async () => {
+        const { log, replaced_weight_kg } = await send(`/api/daily-logs/${date}`, "PUT", { weight_kg: kg });
+        latest.current = { ...latest.current, [date]: { ...(latest.current[date] ?? EMPTY_LOG), weight_kg: log.weight_kg } };
+        setLogs(latest.current);
+        return { replaced_weight_kg };
+      })
+    );
+
+  return { get: (date: string) => logs[date] ?? EMPTY_LOG, list: () => Object.entries(logs).map(([date, log]) => ({ date, ...log })), save, setMeal, saveWeight };
 }

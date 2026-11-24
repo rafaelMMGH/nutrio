@@ -1,16 +1,17 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
+import { useId, useRef, type CSSProperties, type ReactNode } from "react";
 import { ClipboardList, ConciergeBell, Flame, Gauge, Package, Utensils } from "lucide-react";
 import { useShell } from "@/components/app/AppShell";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
 import { metricReadouts, type DialReadout, type Metrics, type Period } from "@/lib/metrics";
 import { kpiContexts, streakText } from "@/lib/kpis";
-import { Card, Figure, IconBadge, RadialGauge, SegmentedTabs } from "./primitives";
+import type { GoalRow } from "@/lib/weight-goal";
+import { Card, IconBadge, SegmentedTabs } from "./primitives";
 import DetentDial from "./DetentDial";
 import { showEndLabels } from "./dial-logic";
+import { PesoTile } from "./PesoTile";
 import { RollingNumber } from "./RollingNumber";
+import { useDialSize } from "./useDialSize";
 
 /* ---------- KPI tiles (§5.4) ---------- */
 
@@ -62,20 +63,17 @@ const PERIODS: { value: Period; label: string }[] = [
   { value: "all", label: "Histórico" }
 ];
 
-const percent = (ratio: number | null) => (ratio === null ? null : Math.round(ratio * 100));
-const kg = (value: number) => value.toLocaleString("es-MX", { maximumFractionDigits: 1 });
-
 type MetricsProps = {
   period: Period;
   onPeriod: (period: Period) => void;
   metrics: Metrics;
-  weightToday: number | null;
-  onSaveWeight: (weight: number | null) => void;
+  weightGoal: number | null;
+  goalRow: GoalRow | null;
+  today: string;
+  onSaveWeight: (date: string, kg: number) => Promise<{ replaced_weight_kg: number | null }>;
 };
 
-export function MetricsCard({ period, onPeriod, metrics, weightToday, onSaveWeight }: MetricsProps) {
-  const [editing, setEditing] = useState(false);
-  const { weight } = metrics;
+export function MetricsCard({ period, onPeriod, metrics, weightGoal, goalRow, today, onSaveWeight }: MetricsProps) {
   const dials = metricReadouts(metrics);
   return (
     <Card tone="black" className="nt-metrics" aria-labelledby="nt-metrics-title">
@@ -90,17 +88,8 @@ export function MetricsCard({ period, onPeriod, metrics, weightToday, onSaveWeig
         <DialTile label="Adherencia" accent="var(--nt-yellow-accent)" dial={dials.adherence} longestReadout={4} />
         <DialTile label="Calorías" accent="var(--nt-sky-accent)" dial={dials.calories} longestReadout={estimateLength(dials.calories)} />
         <DialTile label="Proteína" accent="var(--nt-dial-white)" dial={dials.protein} longestReadout={estimateLength(dials.protein)} />
-        <GaugeTile
-          value={percent(weight.ratio)}
-          ratio={weight.ratio}
-          color="var(--nt-orange)"
-          label="Peso"
-          detail={weight.current === null ? null : `${kg(weight.current)} kg`}
-          onClick={() => setEditing(true)}
-          actionLabel="Registrar peso y meta"
-        />
+        <PesoTile weight={metrics.weight.current} goal={weightGoal} row={goalRow} today={today} save={onSaveWeight} />
       </div>
-      {editing && <WeightDialog weight={weightToday} onClose={() => setEditing(false)} onSave={(nextWeight) => { setEditing(false); onSaveWeight(nextWeight); }} />}
     </Card>
   );
 }
@@ -116,14 +105,7 @@ const estimateLength = (dial: DialReadout) => Math.max(dial.readout.length, dial
 function DialTile({ label, accent, dial, longestReadout }: { label: string; accent: string; dial: DialReadout; longestReadout: number }) {
   const labelId = useId();
   const tile = useRef<HTMLDivElement>(null);
-  const [size, setSize] = useState<number | null>(null);
-  useEffect(() => {
-    const box = tile.current?.querySelector(".nt-dial-box");
-    if (!box) return;
-    const observer = new ResizeObserver(([entry]) => setSize(entry.contentRect.width));
-    observer.observe(box);
-    return () => observer.disconnect();
-  }, []);
+  const size = useDialSize(tile);
   const endLabels = size !== null && showEndLabels(size, whole(dial.max).length);
   return (
     <div ref={tile} className="nt-gauge-tile nt-dial-tile" style={{ "--nt-dial-accent": accent, "--nt-dial-n": Math.max(longestReadout, 1) } as CSSProperties}>
@@ -143,58 +125,6 @@ function DialTile({ label, accent, dial, longestReadout }: { label: string; acce
       {/* The unit lives on this line; the dial's value text already says it all to a screen reader. */}
       <span className="nt-dial-line" aria-hidden="true">{dial.line}</span>
     </div>
-  );
-}
-
-// Peso keeps its gauge until it becomes a dial (US3): big percentage, wedge and "Label (detail)". No data shows "—" and an empty dial. Over 100% the dial stays full.
-function GaugeTile({ value, ratio, color, label, detail, onClick, actionLabel }: { value: number | null; ratio: number | null; color: string; label: string; detail: string | null; onClick: () => void; actionLabel: string }) {
-  const text = `${label}: ${value === null ? "sin datos" : `${value} %`}${detail ? `, ${detail}` : ""}`;
-  return (
-    <button type="button" className="nt-gauge-tile" onClick={onClick} aria-label={`${text}. ${actionLabel}`} title={actionLabel}>
-      <Figure className="nt-gauge-value" value={value === null ? "—" : value} unit={value === null ? undefined : "%"} />
-      <RadialGauge ratio={ratio} color={color} />
-      <span className="nt-gauge-label">
-        {label}
-        {detail && ` (${detail})`}
-      </span>
-    </button>
-  );
-}
-
-function parseKg(value: string) {
-  const number = Number(value.replace(",", "."));
-  return value.trim() === "" ? null : Number.isFinite(number) ? Math.round(number * 10) / 10 : NaN;
-}
-
-function WeightDialog({ weight, onSave, onClose }: { weight: number | null; onSave: (weight: number | null) => void; onClose: () => void }) {
-  const [draft, setDraft] = useState({ weight: weight === null ? "" : String(weight) });
-  const [error, setError] = useState<string | null>(null);
-  function submit(event: FormEvent) {
-    event.preventDefault();
-    const nextWeight = parseKg(draft.weight);
-    if (nextWeight !== null && (Number.isNaN(nextWeight) || nextWeight < 20 || nextWeight > 400)) return setError("Escribe un peso entre 20 y 400 kg.");
-    onSave(nextWeight);
-  }
-  return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent>
-        <form className="nt-weight-form" onSubmit={submit} noValidate>
-          <DialogHeader>
-            <DialogTitle>Peso y meta</DialogTitle>
-            <DialogDescription>Registra tu peso de hoy y el peso que quieres alcanzar.</DialogDescription>
-          </DialogHeader>
-          <label>
-            Peso de hoy (kg)
-            <input autoFocus inputMode="decimal" value={draft.weight} placeholder="62.5" onChange={(event) => setDraft({ ...draft, weight: event.target.value })} aria-invalid={Boolean(error)} />
-          </label>
-          {error && <p role="alert" className="nt-weight-error">{error}</p>}
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={onClose}>Cancelar</Button>
-            <Button type="submit">Guardar</Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
   );
 }
 

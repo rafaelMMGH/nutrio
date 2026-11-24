@@ -84,29 +84,6 @@ export function SegmentedTabs<T extends string>({ tabs, value, onChange, label, 
   );
 }
 
-// Dial like the reference: tick marks around a dark disc with a coloured wedge for `ratio` (0–1, clamped). null = empty dial.
-export function RadialGauge({ ratio, color, size = 84 }: { ratio: number | null; color: string; size?: number }) {
-  const r = 30;
-  const value = ratio === null ? 0 : Math.max(0, Math.min(1, ratio));
-  const angle = value * 2 * Math.PI;
-  const x = 50 + r * Math.sin(angle);
-  const y = 50 - r * Math.cos(angle);
-  const wedge = value >= 0.999 ? null : `M50 50 L50 ${50 - r} A${r} ${r} 0 ${value > 0.5 ? 1 : 0} 1 ${x.toFixed(2)} ${y.toFixed(2)} Z`;
-  const ticks = Array.from({ length: 8 }, (_, index) => index * 45);
-  return (
-    <svg className="nt-gauge" viewBox="0 0 100 100" width={size} height={size} aria-hidden>
-      {ticks.map((deg) => (
-        <line key={deg} x1="50" y1="8" x2="50" y2="13" transform={`rotate(${deg} 50 50)`} className="nt-gauge-tick" />
-      ))}
-      <circle cx="50" cy="50" r={r + 4} className="nt-gauge-ring" />
-      <circle cx="50" cy="50" r={r} className="nt-gauge-disc" />
-      {value > 0 && (wedge ? <path d={wedge} fill={color} /> : <circle cx="50" cy="50" r={r} fill={color} />)}
-      <line x1="50" y1="50" x2="50" y2={50 - r - 6} className="nt-gauge-needle" />
-      <circle cx="50" cy="50" r="2.4" className="nt-gauge-hub" />
-    </svg>
-  );
-}
-
 // Dotted progress bar like "Current preparation": groups of dot columns, filled up to `ratio`.
 export function DottedProgress({ ratio, groups = 5, columns = 4, rows = 3 }: { ratio: number; groups?: number; columns?: number; rows?: number }) {
   const total = groups * columns;

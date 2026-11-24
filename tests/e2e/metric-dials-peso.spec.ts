@@ -160,7 +160,8 @@ function scenario({ weight = null, goal, direction, weightDaysAgo = 1 }: Scenari
 
 const card = (page: Page) => page.locator(".nt-metrics");
 const slider = (page: Page) => card(page).getByRole("slider", { name: "Peso", exact: true });
-const tileOf = (page: Page) => card(page).locator(".nt-gauges > *").filter({ has: slider(page) });
+// `has` is queried inside the tile, so the inner locator must not start from the card again.
+const tileOf = (page: Page) => card(page).locator(".nt-gauges > *").filter({ has: page.getByRole("slider", { name: "Peso", exact: true }) });
 const readout = (page: Page) => tileOf(page).locator(".nt-dial-readout");
 
 async function open(page: Page, size?: { width: number; height: number }) {
@@ -214,7 +215,7 @@ test.describe("Peso dial @metric-dials-peso", () => {
     scenario({ weight: 71.0 });
     await open(chat);
     const puts = trackPuts(chat);
-    await tileOf(chat).click({ position: { x: 4, y: 4 } });
+    await tileOf(chat).locator(".nt-gauge-label").click();
     await slider(chat).focus();
     await chat.keyboard.press("Enter");
     await expect(chat.getByRole("dialog")).toHaveCount(0);

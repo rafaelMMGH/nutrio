@@ -95,5 +95,6 @@ export function createDaySaves({ send, read, write, onError }: Deps) {
     });
   }
 
-  return { save, setMeal };
+  // `run` queues any other request for the date behind the saves in flight (the weight PUT and a meal PUT on a new day never race to create the row).
+  return { save, setMeal, run: enqueue };
 }

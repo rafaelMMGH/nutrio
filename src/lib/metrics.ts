@@ -1,6 +1,7 @@
 // Dashboard "Métricas" math (alt-dashboard §5.5). Pure and client-safe; dates are YYYY-MM-DD keys compared as strings
 // and the calendar math runs in UTC, so results never depend on the machine's timezone. The caller decides "today".
 import { daysBetween, mealsDoneOn, mondayOf } from "@/lib/progress";
+import { latestWeight } from "@/lib/weight-goal";
 
 export type Period = "week" | "month" | "year" | "all";
 export type MetricLog = { date: string; meals_done: string[]; weight_kg?: number | null };
@@ -12,11 +13,11 @@ export type Metrics = {
   calories: { ratio: number | null; kcal: number | null; goal: number | null };
   /** Estimated like calories; the goal in grams is kcal × protein % ÷ 4. `grams` is the daily average. */
   protein: { ratio: number | null; grams: number | null; goal: number | null };
-  /** Progress from the first logged weight towards the goal; `current` is the latest weight of the period. */
-  weight: { ratio: number | null; current: number | null };
+  /** The latest logged weight up to today, whatever the period (specs/metric-dials-peso REQ-2). */
+  weight: { current: number | null };
 };
 
-type Input = { logs: MetricLog[]; slotIds: string[]; today: string; period: Period; kcalGoal: number | null; proteinPct: number | null; weightGoal: number | null };
+type Input = { logs: MetricLog[]; slotIds: string[]; today: string; period: Period; kcalGoal: number | null; proteinPct: number | null };
 
 /** First day of the period; for "all" the day of the first log (null when nothing was ever logged). */
 export function periodStart(period: Period, today: string, logs: MetricLog[]) {
@@ -26,7 +27,7 @@ export function periodStart(period: Period, today: string, logs: MetricLog[]) {
   return logs.reduce<string | null>((first, log) => (first === null || log.date < first ? log.date : first), null);
 }
 
-export function dashboardMetrics({ logs, slotIds, today, period, kcalGoal, proteinPct, weightGoal }: Input): Metrics {
+export function dashboardMetrics({ logs, slotIds, today, period, kcalGoal, proteinPct }: Input): Metrics {
   const start = periodStart(period, today, logs);
   const inPeriod = start === null ? [] : logs.filter((log) => log.date >= start && log.date <= today);
 
@@ -36,20 +37,12 @@ export function dashboardMetrics({ logs, slotIds, today, period, kcalGoal, prote
 
   const proteinGoal = kcalGoal && proteinPct ? (kcalGoal * proteinPct) / 100 / 4 : null;
 
-  const weights = logs.filter((log) => typeof log.weight_kg === "number" && log.date <= today).sort((a, b) => a.date.localeCompare(b.date));
-  const initial = weights[0]?.weight_kg ?? null;
-  const current = weights.filter((log) => start !== null && log.date >= start).at(-1)?.weight_kg ?? null;
-  let weightRatio: number | null = null;
-  if (initial !== null && current !== null && weightGoal !== null) {
-    if (initial === weightGoal) weightRatio = current === weightGoal ? 1 : null;
-    else weightRatio = Math.max(0, (initial - current) / (initial - weightGoal));
-  }
 
   return {
     adherence: { ratio, done, planned },
     calories: { ratio: kcalGoal ? ratio : null, kcal: kcalGoal && ratio !== null ? Math.round(kcalGoal * ratio) : null, goal: kcalGoal || null },
     protein: { ratio: proteinGoal ? ratio : null, grams: proteinGoal && ratio !== null ? Math.round(proteinGoal * ratio) : null, goal: proteinGoal || null },
-    weight: { ratio: weightRatio, current }
+    weight: { current: latestWeight(logs.filter((log) => log.date <= today)) }
   };
 }
 

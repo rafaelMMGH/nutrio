@@ -3,7 +3,7 @@
 
 export type Direction = "gain" | "lose";
 export type GoalRefusal = { field: "direction" | "goal"; message: string };
-type GoalRow = { year: number; month: number; goal_kg: number; direction: Direction };
+export type GoalRow = { year: number; month: number; goal_kg: number; direction: Direction };
 type WeightLog = { date: string; weight_kg?: number | null };
 
 export const GOAL_MIN = 30;

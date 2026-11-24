@@ -6,6 +6,7 @@ import { dateKey, type Meal } from "@/components/dashboard/food";
 import { compliance } from "@/lib/compliance";
 import { kpiContexts, sinceLabel, type GroceriesSource } from "@/lib/kpis";
 import { dashboardMetrics, type Period } from "@/lib/metrics";
+import type { GoalRow } from "@/lib/weight-goal";
 import { streaks } from "@/lib/streak";
 import { ComplianceCard, KpiRow, MetricsCard } from "./DataColumn";
 import { Hero } from "./Hero";
@@ -25,13 +26,15 @@ export type DashboardProps = {
   kcalGoal: number | null;
   proteinPct: number | null;
   weightGoal: number | null;
+  /** The latest goal-history row: it gives the direction of the goal (metric-dials-goal REQ-7). */
+  weightGoalRow: GoalRow | null;
   counts: { plans: number; recipes: number; pendingGroceries: number };
   /** What the KPI tiles say under their numbers; computed on the server so both renders agree. */
   kpiContext: { plan: string; planName: string | null; newRecipes: number; groceries: GroceriesSource };
 };
 
 // Redesigned dashboard (specs/alt-dashboard/plan.md): hero carousel on the left, data column on the right.
-export function Dashboard({ meals, planCreatedAt, dailyLogs, kcalGoal, proteinPct, weightGoal, counts, kpiContext }: DashboardProps) {
+export function Dashboard({ meals, planCreatedAt, dailyLogs, kcalGoal, proteinPct, weightGoal, weightGoalRow, counts, kpiContext }: DashboardProps) {
   const { refresh } = useShell();
   const today = useToday();
   const logs = useDailyLogs(dailyLogs, refresh);
@@ -40,7 +43,7 @@ export function Dashboard({ meals, planCreatedAt, dailyLogs, kcalGoal, proteinPc
 
   const slotIds = useMemo(() => meals.map((meal) => meal.id), [meals]);
   const allLogs = logs.list();
-  const metrics = dashboardMetrics({ logs: allLogs, slotIds, today, period, kcalGoal, proteinPct, weightGoal });
+  const metrics = dashboardMetrics({ logs: allLogs, slotIds, today, period, kcalGoal, proteinPct });
   const todayLog = logs.get(today);
   // From the optimistic logs, so marking, unmarking and a rollback move Racha with no extra request (REQ-15).
   const streak = streaks({ logs: allLogs, slotIds, today });
@@ -118,10 +121,6 @@ export function Dashboard({ meals, planCreatedAt, dailyLogs, kcalGoal, proteinPc
     }
   }
 
-  function saveWeight(weight: number | null) {
-    if (weight !== (todayLog.weight_kg ?? null)) void logs.save(today, { weight_kg: weight });
-  }
-
   return (
     <div className="nt-dash">
       <Hero meals={meals} doneIds={doneIds} index={index} saving={saving} said={said} onSelect={go} onPress={press} />
@@ -131,7 +130,7 @@ export function Dashboard({ meals, planCreatedAt, dailyLogs, kcalGoal, proteinPc
           contexts={kpiContexts({ plan: kpiContext.plan, newRecipes: kpiContext.newRecipes, recipes: counts.recipes, pending: counts.pendingGroceries, groceries: kpiContext.groceries })}
           planName={kpiContext.planName}
         />
-        <MetricsCard period={period} onPeriod={setPeriod} metrics={metrics} weightToday={todayLog.weight_kg ?? null} onSaveWeight={saveWeight} />
+        <MetricsCard period={period} onPeriod={setPeriod} metrics={metrics} weightGoal={weightGoal} goalRow={weightGoalRow} today={today} onSaveWeight={logs.saveWeight} />
         <div className="nt-pair">
           <MealTimeline meals={meals} doneIds={doneIds} hasPlan={planCreatedAt !== null} shownId={shownId} onSelect={(id) => (id === shownId ? advance.cancel() : go(meals.findIndex((meal) => meal.id === id)))} />
           <ComplianceCard counts={planCounts} since={sinceLabel(planStart, today)} hasPlan={planCreatedAt !== null} />

@@ -231,10 +231,13 @@ export default function DetentDial({
       const oldSpan = previous.max - previous.min;
       const fraction = oldSpan === 0 ? 0 : (raw.get() - previous.min) / oldSpan;
       limits.current = { min, max };
+      // The jump crosses notches of the new scale: those are not the user's changes.
+      programmatic.current = true;
       raw.jump(min + fraction * (max - min));
     }
     const next = clamp(valueProp, min, max);
     if (next === committed.current && raw.get() === next) {
+      programmatic.current = false;
       return;
     }
     animation.current?.stop();
@@ -273,11 +276,16 @@ export default function DetentDial({
 
   // Keyboard and wheel steps jump straight to the value. They repeat fast,
   // and an animation on each would trail behind the input.
+  // During a programmatic glide the notch under the needle is mid-flight: a step starts from where the glide is heading.
+  const restingValue = () => (programmatic.current ? clamp(valueProp, min, max) : committed.current);
   const stepBy = (delta: number) => {
+    const from = restingValue();
     animation.current?.stop();
     programmatic.current = false;
     gesturing.current = false;
-    const target = clamp(snap(committed.current + delta, min, step), min, max);
+    committed.current = from;
+    setValue(from);
+    const target = clamp(snap(from + delta, min, step), min, max);
     pointerType.current = "keyboard";
     raw.jump(target);
   };
@@ -393,8 +401,8 @@ export default function DetentDial({
       ArrowLeft: -step,
       PageUp: big,
       PageDown: -big,
-      Home: min - committed.current,
-      End: max - committed.current,
+      Home: min - restingValue(),
+      End: max - restingValue(),
     };
     if (!(event.key in keySteps)) {
       return;
