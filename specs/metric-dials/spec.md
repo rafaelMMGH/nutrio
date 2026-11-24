@@ -1,6 +1,7 @@
 # Spec: Metric dials
 
-**Status:** partial (only US1 is built; US2 moves to `metric-dials-goal`, US3 and US4 to later features, 2026-11-23, user decision. Earlier: implemented per the user 2026-11-18; the dials shipped on `main`, commits 4d5f865, e82e6fb, 7287759; confirmed by the user 2026-11-18. Earlier: Gate 2 plan revision 3 and 59 tasks approved 2026-11-16; Gate 1 spec approved 2026-11-15)
+**Lane:** full
+**Status:** implemented, reduced scope (US1 only, e2e 23 of 23 green 2026-11-23; US2 shipped as `metric-dials-goal`; US3 and US4 are deferred to later features, user decision 2026-11-23. Earlier: Gate 2 plan revision 3 approved 2026-11-16; Gate 1 spec approved 2026-11-15)
 **Version:** 1.5 · **Branch:** alt-dashboard (user's choice; no feature branch) · **Owner:** Rafael Martinez · **Date:** 2026-11-15
 **Supersedes:** §5.5 of `specs/alt-dashboard/plan.md` for the four metric cards (it still describes Calorías and Proteína as real intake that can pass 100%). During implementation that section gets a pointer to this spec; this spec does not edit it. **Amends:** `specs/assistant-data-scope/spec.md` (v1.9.2: REQ-19 links, reached-goal rule and tenth rounding, two Decisions lines).
 
@@ -289,10 +290,10 @@ None.
 
 ## Progress
 
-- [ ] US1 (P1): read-only dials (REQ-1 to REQ-10, REQ-43 to REQ-45)
-- [ ] US2 (P2): Meta de peso, migration, assistant link (REQ-11 to REQ-18, REQ-37, REQ-38, REQ-46 to REQ-48)
-- [ ] US3 (P2): Peso edited on the dial (REQ-19 to REQ-33, REQ-39 to REQ-41, REQ-49 to REQ-52)
-- [ ] US4 (P3): goal mark, line and assistant reached rule (REQ-34 to REQ-36, REQ-42, REQ-53)
+- [x] US1 (P1): read-only dials (REQ-1 to REQ-10, REQ-43 to REQ-45)
+- [x] US2 (P2): moved to and shipped as `metric-dials-goal` (REQ-11 to REQ-18, REQ-37, REQ-38, REQ-46 to REQ-48); its tasks T016 to T031 are superseded by that feature
+- [ ] US3 (P2, deferred, not built): Peso edited on the dial (REQ-19 to REQ-33, REQ-39 to REQ-41, REQ-49 to REQ-52)
+- [ ] US4 (P3, deferred, not built): goal mark, line and assistant reached rule (REQ-34 to REQ-36, REQ-42, REQ-53)
 
 ## Change log
 
