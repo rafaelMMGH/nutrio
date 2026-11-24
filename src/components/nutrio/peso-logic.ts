@@ -70,3 +70,129 @@ export function createHold(step: () => boolean) {
   }
   return { start, stop };
 }
+
+/** Quiet time after the last key, wheel or button step before the weight is saved (REQ-9). */
+const SAVE_PAUSE = 600;
+
+/**
+ * REQ-9: groups what the user does into one save. Steps (keys, wheel, - / +) save SAVE_PAUSE ms after the last one;
+ * a pointer release waits for the dial to settle (it may coast first). `active` is true from the first step or
+ * release until the commit, so the tile keeps the limits frozen (REQ-5). `saved` is the last confirmed weight.
+ */
+export function createGesture({ commit, saved }: { commit: (kg: number) => void; saved: () => number | null }) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let pending: number | null = null;
+  let moved = false;
+
+  function finish(kg: number) {
+    clearTimeout(timer);
+    const nothing = savesNothing({ moved, end: kg, saved: saved() });
+    pending = null;
+    moved = false;
+    if (!nothing) commit(kg);
+  }
+
+  return {
+    get active() {
+      return pending !== null;
+    },
+    step(kg: number) {
+      pending = kg;
+      moved = true;
+      clearTimeout(timer);
+      timer = setTimeout(() => finish(kg), SAVE_PAUSE);
+    },
+    /** `moved` is false for a press that never turned the dial. */
+    release(target: number, didMove = true) {
+      pending = target;
+      moved = didMove;
+    },
+    settle(kg: number) {
+      finish(kg);
+    },
+    flush() {
+      if (pending !== null) finish(pending);
+    },
+  };
+}
+
+type WeightState = { dial: number | null; confirmed: number | null; undo: boolean };
+
+/**
+ * REQ-11, REQ-12, REQ-16, REQ-17, REQ-18: one request in flight; a newer value replaces the one waiting (the latest
+ * wins). `dial` is what the dial shows, `confirmed` the last weight the server accepted. Deshacer is offered only
+ * after a success with nothing waiting, and sends the weight that success replaced.
+ */
+export function createWeightQueue(options: {
+  initial: number | null;
+  today: () => string;
+  save: (kg: number) => Promise<{ replaced_weight_kg: number | null }>;
+  restore: (body: { today: string; weight_kg: number | null }) => Promise<void>;
+  onChange?: (state: WeightState) => void;
+  onError: (kind: "save" | "undo") => void;
+  onAnnounce: (kg: number | null) => void;
+}) {
+  const { save, restore, onChange, onError, onAnnounce } = options;
+  const state: WeightState = { dial: options.initial, confirmed: options.initial, undo: false };
+  let replaced: number | null = null;
+  let waiting: number | null = null;
+  let busy = false;
+
+  const update = (next: Partial<WeightState>) => {
+    Object.assign(state, next);
+    onChange?.({ ...state });
+  };
+
+  // After any request: send the newer value if there is one, else settle the dial on the confirmed weight.
+  function next(success: boolean) {
+    busy = false;
+    if (waiting !== null) {
+      const kg = waiting;
+      waiting = null;
+      void send(kg);
+    } else update({ dial: state.confirmed, undo: success });
+  }
+
+  async function send(kg: number) {
+    busy = true;
+    update({ undo: false });
+    try {
+      replaced = (await save(kg)).replaced_weight_kg;
+      state.confirmed = kg;
+      next(true);
+    } catch {
+      onError("save");
+      next(false);
+    }
+  }
+
+  return {
+    get state() {
+      return state;
+    },
+    submit(kg: number) {
+      update({ dial: kg, undo: false });
+      if (busy) waiting = kg;
+      else void send(kg);
+    },
+    async undo() {
+      if (!state.undo) return;
+      const weight = replaced;
+      busy = true;
+      update({ undo: false });
+      try {
+        await restore({ today: options.today(), weight_kg: weight });
+        state.confirmed = weight;
+        next(false);
+        onAnnounce(weight);
+      } catch {
+        onError("undo");
+        next(false);
+      }
+    },
+    /** A refresh brought the stored weight (another tab saved): follow it while nothing of mine is pending. */
+    adopt(kg: number | null) {
+      if (!busy && waiting === null) update({ dial: kg, confirmed: kg });
+    },
+  };
+}

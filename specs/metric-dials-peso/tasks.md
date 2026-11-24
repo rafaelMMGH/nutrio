@@ -43,11 +43,11 @@ None: the single detailed story builds its pieces in order.
 
 ### Batch B: save timing, pure (~280 lines)
 
-- [ ] T004 [US1] Unit tests, red, cites REQ-5, REQ-9, REQ-11, REQ-12, REQ-16, REQ-17, REQ-18, REQ-21 (tests/unit/peso-logic.test.ts)
+- [x] T004 [US1] Unit tests, red, cites REQ-5, REQ-9, REQ-11, REQ-12, REQ-16, REQ-17, REQ-18, REQ-21 (tests/unit/peso-logic.test.ts)
   - `createGesture` (`mock.timers`): steps at 0, 500, 1,000 ms → one commit at 1,600 ms; `release(73.4)` commits nothing, `settle(73.4)` commits once; `flush()` inside the pause commits at once, during a coast commits the release target; `savesNothing` cases commit nothing; `active` from the first step or pointer release until the commit, so limits stay frozen (REQ-5: W 80, Disminuir 70, a drag to 68 keeps 65–85 until the save).
   - `createWeightQueue` with a fake `save` (resolving `{ replaced_weight_kg }`) and `restore`: one request in flight, three gestures during it give two requests (REQ-17); the four REQ-17 outcomes (dial value and `confirmed`); a failure shows the "save" error and the dial keeps a newer pending value (REQ-12, REQ-17); Deshacer offered only after a success with nothing pending or in flight, closed when a newer save is sent; the undo body is `{ today, weight_kg }` with the latest success's `replaced_weight_kg`: 71.0 → 71.5 → 71.2 sends 71.5, overlapping 71.5 / 72.0 sends 71.5, no weight before sends `null`, stored 28.04 sends 28.04 (REQ-11); a successful undo sets the dial to the restored value, offers no toast and asks for the "Peso, 71.0 kg" announcement (REQ-11, REQ-21); a failed undo (a 500, and a 409) keeps the saved value, shows the "undo" error and offers no Deshacer (REQ-16); after the 409, `adopt(72.0)` while idle sets the dial and `confirmed` to 72.0, and `adopt` while a save is pending or in flight changes nothing (REQ-18).
   - **Done** red.
-- [ ] T005 [US1] Gesture grouping and save queue, cites REQ-5, REQ-9, REQ-11, REQ-12, REQ-16, REQ-17, REQ-18, REQ-21 (src/components/nutrio/peso-logic.ts)
+- [x] T005 [US1] Gesture grouping and save queue, cites REQ-5, REQ-9, REQ-11, REQ-12, REQ-16, REQ-17, REQ-18, REQ-21 (src/components/nutrio/peso-logic.ts)
   - Plan "Interfaces" `createGesture`, `createWeightQueue` (with `adopt`); no options beyond what the tile uses (constitution 3).
   - **Done** `npx tsx --test tests/unit/peso-logic.test.ts` green; `npm run check` green.
 
