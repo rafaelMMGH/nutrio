@@ -447,3 +447,291 @@ test.describe("Peso dial @metric-dials-peso", () => {
     await expect(slider(chat)).toHaveAttribute("aria-valuenow");
   });
 });
+
+/* ---------- The Deshacer toast and announcements (US1: REQ-9, REQ-11, REQ-16, REQ-18, REQ-21, REQ-22) ---------- */
+
+const live = (page: Page) => page.locator("section[aria-live='polite']");
+const undoButton = (page: Page) => page.getByRole("button", { name: "Deshacer", exact: true });
+const status = (page: Page) => tileOf(page).getByRole("status");
+const toasts = (page: Page) => page.locator("[data-sonner-toast]");
+/** Presses ArrowUp (or ArrowDown) `presses` times on the focused knob and waits for the one save that follows. */
+async function keySave(page: Page, presses: number, key = "ArrowUp") {
+  await slider(page).focus();
+  const saved = savedResponse(page);
+  for (let press = 0; press < presses; press++) await page.keyboard.press(key);
+  await saved;
+}
+/** The needle's angle in degrees, read from the transform of the element that turns. */
+const needleAngle = (page: Page) =>
+  tileOf(page)
+    .locator(".nt-dial-turn")
+    .evaluate((node) => {
+      const m = new DOMMatrixReadOnly(getComputedStyle(node).transform);
+      return (Math.atan2(m.b, m.a) * 180) / Math.PI;
+    });
+const dialReadouts = (page: Page) => card(page).locator(".nt-gauges .nt-dial-readout").allTextContents();
+
+test.describe("Deshacer toast @metric-dials-peso", () => {
+  test("@smoke metric-dials-peso/REQ-9 REQ-21 a save shows 'Peso guardado: 71.5 kg · Deshacer' in the polite region without moving focus", async ({ chat }) => {
+    scenario({ weight: 71.0 });
+    await open(chat);
+    await keySave(chat, 5);
+    await expect(live(chat)).toContainText("Peso guardado: 71.5 kg · Deshacer");
+    await expect(undoButton(chat)).toBeVisible();
+    await expect(slider(chat)).toBeFocused();
+  });
+
+  test("metric-dials-peso/REQ-9 the toast is gone 8 s after it appeared and Deshacer is no longer offered", async ({ chat }) => {
+    scenario({ weight: 71.0 });
+    await openOnClock(chat);
+    await slider(chat).focus();
+    const saved = savedResponse(chat);
+    for (let press = 0; press < 5; press++) await chat.keyboard.press("ArrowUp");
+    await chat.clock.runFor(700);
+    await saved;
+    await expect(undoButton(chat)).toBeVisible();
+    await chat.clock.runFor(7_500);
+    await expect(undoButton(chat)).toBeVisible();
+    await chat.clock.runFor(1_000);
+    await expect(undoButton(chat)).toHaveCount(0);
+    await expect(toasts(chat)).toHaveCount(0);
+  });
+
+  test("metric-dials-peso/REQ-9 the pointer on the toast pauses its timer: still shown at 20 s, gone at 23 s", async ({ chat }) => {
+    scenario({ weight: 71.0 });
+    await openOnClock(chat);
+    await slider(chat).focus();
+    const saved = savedResponse(chat);
+    for (let press = 0; press < 5; press++) await chat.keyboard.press("ArrowUp");
+    await chat.clock.runFor(700);
+    await saved;
+    await expect(undoButton(chat)).toBeVisible();
+    await chat.clock.runFor(5_000);
+    const box = (await undoButton(chat).boundingBox())!;
+    await chat.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await chat.clock.runFor(15_000);
+    await expect(undoButton(chat)).toBeVisible();
+    await chat.mouse.move(5, 5);
+    await chat.clock.runFor(2_500);
+    await expect(undoButton(chat)).toBeVisible();
+    await chat.clock.runFor(1_000);
+    await expect(undoButton(chat)).toHaveCount(0);
+  });
+
+  test("metric-dials-peso/REQ-9 Tab reaches Deshacer and the toast stays while it has focus; the next Tab moves on, and closing it puts focus on the knob", async ({ chat }) => {
+    scenario({ weight: 71.0 });
+    await openOnClock(chat);
+    await slider(chat).focus();
+    const saved = savedResponse(chat);
+    for (let press = 0; press < 5; press++) await chat.keyboard.press("ArrowUp");
+    await chat.clock.runFor(700);
+    await saved;
+    await expect(undoButton(chat)).toBeVisible();
+    for (let press = 0; press < 80 && !(await undoButton(chat).evaluate((node) => node === document.activeElement)); press++) await chat.keyboard.press("Tab");
+    await expect(undoButton(chat)).toBeFocused();
+    await chat.clock.runFor(30_000);
+    await expect(undoButton(chat)).toBeVisible();
+    // Forward in document order: leaving the toast never sends focus back to where it was.
+    await chat.keyboard.press("Tab");
+    await expect(undoButton(chat)).not.toBeFocused();
+    await expect(slider(chat)).not.toBeFocused();
+    await chat.keyboard.press("Shift+Tab");
+    await expect(undoButton(chat)).toBeFocused();
+    const restored = chat.waitForResponse((r) => r.url().includes("weight-restore"));
+    await chat.keyboard.press("Enter");
+    await restored;
+    await expect(slider(chat)).toBeFocused();
+  });
+
+  test("metric-dials-peso/REQ-9 known limit: Alt+T moves focus into the toasts, and leaving them returns focus once to where it was", async ({ chat }) => {
+    scenario({ weight: 71.0 });
+    await open(chat);
+    await keySave(chat, 5);
+    await expect(undoButton(chat)).toBeVisible();
+    await chat.keyboard.press("Alt+T");
+    await chat.keyboard.press("Tab");
+    await expect(undoButton(chat)).toBeFocused();
+    await chat.keyboard.press("Tab");
+    await expect(undoButton(chat)).not.toBeFocused();
+  });
+
+  test("metric-dials-peso/REQ-11 REQ-21 REQ-22 Deshacer puts 71.0 back, announces it, closes the toast and glides the needle", async ({ chat }) => {
+    scenario({ weight: 71.0 });
+    await open(chat);
+    await keySave(chat, 5);
+    await expect(undoButton(chat)).toBeVisible();
+    await expect(slider(chat)).toHaveAttribute("aria-valuenow", "71.5");
+    const from = await needleAngle(chat);
+    const sampling = chat.evaluate(
+      () =>
+        new Promise<number[]>((resolve) => {
+          const turn = document.querySelector('.nt-gauges [role="slider"] .nt-dial-turn') as HTMLElement;
+          const angles: number[] = [];
+          const start = performance.now();
+          const tick = () => {
+            const m = new DOMMatrixReadOnly(getComputedStyle(turn).transform);
+            angles.push((Math.atan2(m.b, m.a) * 180) / Math.PI);
+            if (performance.now() - start < 1_200) requestAnimationFrame(tick);
+            else resolve(angles);
+          };
+          tick();
+        })
+    );
+    const restored = chat.waitForResponse((r) => r.url().includes("weight-restore"));
+    await undoButton(chat).click();
+    await restored;
+    await expect(slider(chat)).toHaveAttribute("aria-valuenow", "71");
+    await expect(readout(chat)).toHaveText("71.0");
+    expect(storedToday()).toBe("71");
+    await expect(status(chat)).toHaveText("Peso, 71.0 kg");
+    const angles = await sampling;
+    const to = angles[angles.length - 1];
+    expect(Math.abs(to - from), "the needle moved").toBeGreaterThan(1);
+    const between = angles.filter((angle) => Math.abs(angle - from) > 0.3 && Math.abs(angle - to) > 0.3 && (angle - from) * (angle - to) < 0);
+    expect(between.length, `glide samples: ${angles.map((a) => a.toFixed(1)).join(" ")}`).toBeGreaterThan(0);
+    await expect(undoButton(chat)).toHaveCount(0);
+    await chat.waitForTimeout(600);
+    await expect(toasts(chat)).toHaveCount(0);
+  });
+
+  test("metric-dials-peso/REQ-11 with no weight today and 72.0 from ten days ago, Deshacer leaves no row today and the dial reads 72.0", async ({ chat }) => {
+    scenario({ weight: 72.0, weightDaysAgo: 10 });
+    await open(chat);
+    await keySave(chat, 5, "ArrowDown");
+    await expect(undoButton(chat)).toBeVisible();
+    expect(todayRows()).toBe(1);
+    await undoButton(chat).click();
+    await expect(readout(chat)).toHaveText("72.0");
+    await expect(slider(chat)).toHaveAttribute("aria-valuenow", "72");
+    expect(todayRows()).toBe(0);
+  });
+
+  test("metric-dials-peso/REQ-11 with no weight ever, Deshacer returns to a dash and the needle at 50", async ({ chat }) => {
+    scenario({});
+    await open(chat);
+    await keySave(chat, 5);
+    await expect(readout(chat)).toHaveText("50.5");
+    await undoButton(chat).click();
+    await expect(readout(chat)).toHaveText("—");
+    await expect(slider(chat)).toHaveAttribute("aria-valuenow", "50");
+    expect(todayRows()).toBe(0);
+  });
+
+  test("metric-dials-peso/REQ-11 71.0, then 71.5, then 71.2: Deshacer restores 71.5", async ({ chat }) => {
+    scenario({ weight: 71.0 });
+    await open(chat);
+    await keySave(chat, 5);
+    await keySave(chat, 3, "ArrowDown");
+    await expect.poll(storedToday).toBe("71.2");
+    await expect(live(chat)).toContainText("Peso guardado: 71.2 kg · Deshacer");
+    await undoButton(chat).click();
+    await expect(readout(chat)).toHaveText("71.5");
+    await expect.poll(storedToday).toBe("71.5");
+  });
+
+  test("metric-dials-peso/REQ-11 a stored 28.0 comes back as 28.0", async ({ chat }) => {
+    scenario({ weight: 28.0 });
+    await open(chat);
+    await keySave(chat, 5);
+    await expect(undoButton(chat)).toBeVisible();
+    await undoButton(chat).click();
+    await expect(readout(chat)).toHaveText("28.0");
+    await expect.poll(storedToday).toBe("28");
+  });
+
+  test("metric-dials-peso/REQ-11 REQ-17 with 71.5 still in flight when 72.0 is saved, Deshacer restores 71.5", async ({ chat }) => {
+    scenario({ weight: 71.0 });
+    await open(chat);
+    const puts = trackPuts(chat);
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    let held = false;
+    await chat.route("**/api/daily-logs/*", async (route) => {
+      if (route.request().method() === "PUT" && !held) {
+        held = true;
+        await gate;
+      }
+      await route.continue();
+    });
+    await slider(chat).focus();
+    for (let press = 0; press < 5; press++) await chat.keyboard.press("ArrowUp");
+    await expect.poll(() => puts.length).toBe(1);
+    for (let press = 0; press < 5; press++) await chat.keyboard.press("ArrowUp");
+    await chat.waitForTimeout(900);
+    release();
+    await expect.poll(() => puts.length).toBe(2);
+    await expect.poll(storedToday).toBe("72");
+    await expect(live(chat)).toContainText("Peso guardado: 72.0 kg · Deshacer");
+    await undoButton(chat).click();
+    await expect.poll(storedToday).toBe("71.5");
+    await expect(readout(chat)).toHaveText("71.5");
+  });
+
+  test("metric-dials-peso/REQ-11 with no logs in the period, a save and Deshacer leave Adherencia, Calorías and Proteína as dashes", async ({ chat }) => {
+    scenario({});
+    await open(chat);
+    const before = (await dialReadouts(chat)).slice(0, 3);
+    expect(before).toEqual(["—", "—", "—"]);
+    await keySave(chat, 5);
+    await undoButton(chat).click();
+    await expect(readout(chat)).toHaveText("—");
+    expect((await dialReadouts(chat)).slice(0, 3)).toEqual(before);
+  });
+
+  test("metric-dials-peso/REQ-21 a newer save replaces the toast", async ({ chat }) => {
+    scenario({ weight: 71.0 });
+    await open(chat);
+    await keySave(chat, 5);
+    await expect(live(chat)).toContainText("Peso guardado: 71.5 kg · Deshacer");
+    await keySave(chat, 3);
+    await expect(live(chat)).toContainText("Peso guardado: 71.8 kg · Deshacer");
+    await expect(live(chat)).not.toContainText("71.5 kg");
+    await expect(undoButton(chat)).toHaveCount(1);
+  });
+
+  test.describe("a failed Deshacer", () => {
+    test.use({ expectedIssues: expectIssues(/weight-restore → 500/, /Failed to load resource.*500/, /\[peso\]/) });
+
+    test("metric-dials-peso/REQ-16 keeps 71.5, says so in place of the Deshacer toast, offers no Deshacer and logs the operation without the weights", async ({ chat }) => {
+      scenario({ weight: 71.0 });
+      await open(chat);
+      const logged: string[] = [];
+      chat.on("console", (message) => message.type() === "error" && logged.push(message.text()));
+      await keySave(chat, 5);
+      await expect(undoButton(chat)).toBeVisible();
+      await chat.route("**/weight-restore", (route) => route.fulfill({ status: 500, body: "{}" }));
+      await undoButton(chat).click();
+      await expect(chat.getByText("No se pudo deshacer. Intenta de nuevo.")).toBeVisible();
+      await expect(undoButton(chat)).toHaveCount(0);
+      expect(storedToday()).toBe("71.5");
+      await expect(readout(chat)).toHaveText("71.5");
+      const peso = logged.filter((line) => line.includes("[peso]"));
+      expect(peso.some((line) => line.includes("undo-weight")), `logged: ${logged.join(" | ")}`).toBe(true);
+      expect(peso.join(" ")).not.toMatch(/71\.5|71\.0/);
+    });
+  });
+
+  test.describe("two tabs", () => {
+    test.use({ expectedIssues: expectIssues(/weight-restore → 409/, /Failed to load resource.*409/, /\[peso\]/) });
+
+    test("metric-dials-peso/REQ-18 A saves 71.5, B saves 72.0, A's Deshacer is rejected: today stays 72.0, A catches up, B shows no error", async ({ chat, chatContext }) => {
+      scenario({ weight: 71.0 });
+      await open(chat);
+      const other = await chatContext.newPage();
+      await open(other);
+      await keySave(chat, 5);
+      await expect(undoButton(chat)).toBeVisible();
+      await keySave(other, 10);
+      await expect.poll(storedToday).toBe("72");
+      const rejected = chat.waitForResponse((r) => r.url().includes("weight-restore") && r.status() === 409);
+      await undoButton(chat).click();
+      await rejected;
+      await expect(chat.getByText("No se pudo deshacer. Intenta de nuevo.")).toBeVisible();
+      await expect(undoButton(chat)).toHaveCount(0);
+      expect(storedToday()).toBe("72");
+      await expect(readout(chat)).toHaveText("72.0");
+      await expect(other.getByText("No se pudo deshacer. Intenta de nuevo.")).toHaveCount(0);
+      await expect(readout(other)).toHaveText("72.0");
+    });
+  });
+});
