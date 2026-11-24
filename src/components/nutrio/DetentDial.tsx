@@ -120,8 +120,12 @@ export interface DetentDialProps {
   endLabels?: boolean;
   /** Formats the end labels. */
   formatEnd?: (value: number) => string;
-  /** Slider mode only: called each time the dial crosses into a new notch by user input. */
-  onValueChange?: (value: number) => void;
+  /** Slider mode only: called each time the dial crosses into a new notch by user input ("step": keys and wheel). */
+  onValueChange?: (value: number, source: "pointer" | "step") => void;
+  /** Slider mode only: the pointer was let go; `target` is the notch the dial will settle on (the flick's projected notch when it coasts). */
+  onRelease?: (target: number, moved: boolean) => void;
+  /** Slider mode only: the settle or coast that followed a release has come to rest on `value`. */
+  onSettle?: (value: number) => void;
   className?: string;
 }
 
@@ -140,6 +144,8 @@ export default function DetentDial({
   endLabels = false,
   formatEnd = (v) => String(v),
   onValueChange,
+  onRelease,
+  onSettle,
   className,
 }: DetentDialProps) {
   const knobRef = useRef<HTMLDivElement>(null);
@@ -160,6 +166,10 @@ export default function DetentDial({
   const pointerType = useRef("mouse");
   // True while a programmatic glide runs: notches crossed then are not user changes.
   const programmatic = useRef(false);
+  // True from pointer down until its settle or coast ends: the controlled value must not restart the needle meanwhile.
+  const gesturing = useRef(false);
+  // Bumped when that gesture ends, so the follow-the-value effect runs once more with whatever the props became.
+  const [rest, setRest] = useState(0);
 
   // The raw, unsnapped position in value units. It can run past min/max
   // while winding; everything visual is derived from it.
@@ -172,6 +182,8 @@ export default function DetentDial({
     rect: DOMRect;
     lastAngle: number;
     samples: { t: number; v: number }[];
+    // Whether the finger turned the dial at all (a press in the dead zone or a tap did not).
+    moved: boolean;
   } | null>(null);
 
   const rotation = useTransform(raw, (r) => {
@@ -202,7 +214,7 @@ export default function DetentDial({
     if (programmatic.current) {
       return;
     }
-    onValueChange?.(next);
+    onValueChange?.(next, pointerType.current === "keyboard" ? "step" : "pointer");
     if (pointerType.current === "touch") {
       hapticTick();
     }
@@ -211,7 +223,7 @@ export default function DetentDial({
   // Follow the controlled value and limits. A rescale first keeps the needle's angle in the new scale, then the
   // needle glides to the value (instant under reduced motion). The first render already sits at the value.
   useEffect(() => {
-    if (drag.current) {
+    if (drag.current || gesturing.current) {
       return;
     }
     const previous = limits.current;
@@ -240,18 +252,23 @@ export default function DetentDial({
         programmatic.current = false;
       },
     });
-  }, [valueProp, min, max, raw, reduceMotion]);
+  }, [valueProp, min, max, raw, reduceMotion, rest]);
 
   useEffect(() => () => animation.current?.stop(), []);
+
+  const settled = () => {
+    gesturing.current = false;
+    setRest((n) => n + 1);
+    onSettle?.(committed.current);
+  };
 
   const settleTo = (target: number) => {
     animation.current?.stop();
     programmatic.current = false;
-    animation.current = animate(
-      raw,
-      target,
-      reduceMotion ? { duration: 0 } : SETTLE_SPRING
-    );
+    animation.current = animate(raw, target, {
+      ...(reduceMotion ? { duration: 0 } : SETTLE_SPRING),
+      onComplete: settled,
+    });
   };
 
   // Keyboard and wheel steps jump straight to the value. They repeat fast,
@@ -259,6 +276,7 @@ export default function DetentDial({
   const stepBy = (delta: number) => {
     animation.current?.stop();
     programmatic.current = false;
+    gesturing.current = false;
     const target = clamp(snap(committed.current + delta, min, step), min, max);
     pointerType.current = "keyboard";
     raw.jump(target);
@@ -276,12 +294,14 @@ export default function DetentDial({
     animation.current?.stop();
     programmatic.current = false;
     pointerType.current = event.pointerType;
+    gesturing.current = true;
     event.currentTarget.setPointerCapture(event.pointerId);
     drag.current = {
       id: event.pointerId,
       rect,
       lastAngle: angle,
       samples: [{ t: event.timeStamp, v: raw.get() }],
+      moved: false,
     };
     setGrabbing(true);
   };
@@ -304,6 +324,7 @@ export default function DetentDial({
     }
     current.lastAngle = angle;
     const next = raw.get() + (delta / SWEEP) * range;
+    current.moved = true;
     raw.set(next);
     current.samples.push({ t: event.timeStamp, v: next });
     while (
@@ -336,7 +357,9 @@ export default function DetentDial({
       !inBounds ||
       Math.abs(velocity) < range * FLICK_THRESHOLD
     ) {
-      settleTo(clamp(snap(position, min, step), min, max));
+      const target = clamp(snap(position, min, step), min, max);
+      onRelease?.(target, current.moved);
+      settleTo(target);
       return;
     }
     // A flick coasts, slows down, and lands on a notch. If it runs out of
@@ -350,12 +373,14 @@ export default function DetentDial({
       min,
       max
     );
+    onRelease?.(target, current.moved);
     animation.current = animate(raw, target, {
       type: "spring",
       velocity,
       stiffness: 140,
       damping: 24,
       restDelta: 0.005,
+      onComplete: settled,
     });
   };
 
