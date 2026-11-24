@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { MAX_MESSAGE } from "@/lib/assistant";
-import { cartItemSchema, chatSchema, dailyLogSchema, goalsSchema } from "@/lib/validation/schemas";
+import { cartItemSchema, chatSchema, dailyLogSchema, goalsSchema, weightRestoreSchema } from "@/lib/validation/schemas";
 
 // REQ-4: the request is { message }; scope and recipe_id from old clients are dropped (contract).
 test("chatSchema strips scope and recipe_id", () => {
@@ -48,6 +48,15 @@ test("metric-dials-goal/REQ-5 REQ-13 removal and the activity goal alone are acc
   assert.equal(goalsSchema.safeParse({ activity_goal_days: 3 }).success, true);
 });
 
-test("metric-dials-goal/REQ-13 weight limits are untouched: a daily log still accepts weight 20", () => {
-  assert.equal(dailyLogSchema.safeParse({ weight_kg: 20 }).success, true);
+test("metric-dials-peso/REQ-14 a daily log rejects weight 20 and anything outside 30-150 in tenths", () => {
+  for (const weight_kg of [150.5, 29.9, 71.25, 28.0, 20]) assert.equal(dailyLogSchema.safeParse({ weight_kg }).success, false, String(weight_kg));
+  for (const weight_kg of [30.0, 150.0, 71.5, null]) assert.equal(dailyLogSchema.safeParse({ weight_kg }).success, true, String(weight_kg));
+  assert.equal(dailyLogSchema.safeParse({ meals_done: ["a"], water_glasses: 3, exercised: true }).success, true);
+});
+
+test("metric-dials-peso/REQ-14 the restore takes 20-400 with any decimals or null, and today as a date", () => {
+  const restore = (weight_kg: unknown, today: unknown = "2026-11-23") => weightRestoreSchema.safeParse({ today, weight_kg }).success;
+  for (const weight of [28.0, 28.04, 20, 400, null]) assert.equal(restore(weight), true, String(weight));
+  for (const weight of [19.9, 500]) assert.equal(restore(weight), false, String(weight));
+  for (const today of ["23-11-2026", "", 5, undefined]) assert.equal(restore(71, today), false, String(today));
 });

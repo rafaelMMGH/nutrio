@@ -102,8 +102,8 @@ test.describe("API @metric-dials-goal", () => {
     }
   });
 
-  test("metric-dials-goal/REQ-13 the daily log still takes a weight of 20 (weight limits are not this feature's)", async ({ chatContext }) => {
-    expect((await chatContext.request.put(`/api/daily-logs/${TODAY}`, { data: { weight_kg: 20 } })).status()).toBe(200);
+  test("metric-dials-peso/REQ-14 the daily log rejects a weight of 20 (it deferred to this feature's limits)", async ({ chatContext }) => {
+    expect((await chatContext.request.put(`/api/daily-logs/${TODAY}`, { data: { weight_kg: 20 } })).status()).toBe(400);
   });
 
   test("metric-dials-goal/REQ-7 after a save the assistant reads the new goal", async ({ chatContext }) => {

@@ -55,10 +55,10 @@ None: the single detailed story builds its pieces in order.
 
 ### Batch C: replaced-weight column, weight API and verified restore (~350 lines)
 
-- [ ] T006 [P] [US1] Unit tests, red, cites REQ-14 (tests/unit/schemas.test.ts)
+- [x] T006 [P] [US1] Unit tests, red, cites REQ-14 (tests/unit/schemas.test.ts)
   - `dailyLogSchema`: 150.5, 29.9, 71.25, 28.0 rejected; 30.0, 150.0, 71.5 and `null` accepted; meals and water bodies unchanged. `weightRestoreSchema`: 28.0, 28.04, 20, 400 and `null` accepted; 19.9 and 500 rejected; malformed `today` rejected. The test "metric-dials-goal/REQ-13 … a daily log still accepts weight 20" becomes "metric-dials-peso/REQ-14 a daily log rejects weight 20" (that REQ deferred weight limits to this feature).
   - **Done** red.
-- [ ] T007 [P] [US1] API e2e, red, cites REQ-10, REQ-11, REQ-14, REQ-18 (tests/e2e/metric-dials-peso.spec.ts, tests/e2e/weight-goal.spec.ts)
+- [x] T007 [P] [US1] API e2e, red, cites REQ-10, REQ-11, REQ-14, REQ-18 (tests/e2e/metric-dials-peso.spec.ts, tests/e2e/weight-goal.spec.ts)
   - `test.describe("API @metric-dials-peso")` through `request`, columns read with `sql()`: PUT of 71.5 with no row returns `replaced_weight_kg: null` and the row has `created_at = updated_at`; over 71.0 returns 71.0 and the column holds 71.0; a second save the same day overwrites, still one row (REQ-10). 150.5, 29.9, 71.25, 28.0 → 400 and nothing changed; 30.0 and 150.0 → 200; `null` clears and records the replaced weight. A meal PUT leaves the column unchanged.
   - Restore (REQ-14): `today` other than the date, 500 and 19.9 → 400, nothing changed; a value the row's latest weight write did not replace (71.0 → 71.5, then a restore of 70.0) → 409, nothing changed; no row → 409; a stored 28.0 then a save of 71.5 → a restore of 28.0 stores 28.0, and 28.04 stays 28.04; after a restore the column holds the replaced value (71.5), so a second restore of 71.0 → 409. Two tabs at the API (REQ-18, D18): 71.0, a save of 71.5 (A), then 72.0 (B); A's restore of 71.0 → 409, today stays 72.0. Delete (REQ-11, D17): a row the save created and nothing else touched → restore of `null` deletes it, `{ log: null }`; with a meal ticked after the save → row kept, weight `null`, meal kept; a pre-existing empty row (no weight) then a save → row kept with no weight.
   - Rewrite `weight-goal.spec.ts` "metric-dials-goal/REQ-13 the daily log still takes a weight of 20" → expects 400, cites `metric-dials-peso/REQ-14`. `afterEach` restores `daily_logs`.
