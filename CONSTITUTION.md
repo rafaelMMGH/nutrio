@@ -1,6 +1,6 @@
 # Constitution
 
-Non-negotiable principles for this project. verifier-spec checks specs and plans against them, and reviewer checks code against them. Violations are blocking.
+Non-negotiable principles for this project. The checker agent checks specs, plans and code against them. Violations are blocking.
 
 Changing a principle requires a PR reviewed by the team. Keep this list short (5–10 principles); each needs a rule and a reason.
 
@@ -36,3 +36,4 @@ These are starting examples. Edit, remove, or replace them to fit your team.
 | Version | Date | Change | Approved in |
 |---|---|---|---|
 | 1.0 | 2026-10-23 | Initial principles (examples, to be agreed by the team) | PR #___ |
+| 1.0 (editorial) | 2026-12-13 | Intro names the checker agent instead of verifier-spec and reviewer (workflow v3.3); no principle changed | solo commit |

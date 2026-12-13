@@ -5,7 +5,7 @@
 **Version:** 1.0 · **Branch:** feature/<feature>
 
 > Lite lane: one document per feature, at most 15 requirements, about 150 lines in all.
-> Written by the orchestrator after grilling; Approach and Tasks by the orchestrator or, for a real design choice, the planner.
+> Written by the orchestrator after grilling; Approach and Tasks by the orchestrator or, for a real design choice, deep-worker (skills `write-spec`, `plan-work`).
 > Requirements say *what*; implementation constraints go under Decisions.
 
 ## Request log

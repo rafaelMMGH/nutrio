@@ -43,7 +43,7 @@ Before changing storage, domain logic, API routes, auth, PDF parsing, the assist
 
 ## Principles
 
-Non-negotiable rules live in [`CONSTITUTION.md`](CONSTITUTION.md). verifier-spec and reviewer check them, and violations are blocking.
+Non-negotiable rules live in [`CONSTITUTION.md`](CONSTITUTION.md). The checker agent checks work against them, and violations are blocking.
 
 ## Always ask
 
@@ -61,6 +61,7 @@ No agent or teammate performs these without the user's explicit yes:
 - Story checkpoints: off
 - E2E full suite: local
 - Open features limit: 2
+- Usage limits: tight (the plan's cap is often reached); finish the unit in progress before starting another, and use Opus only when it changes the outcome
 
 Sessions start as the `orchestrator` agent. Every request gets the smallest process its risk allows (ODD entry):
 
@@ -68,11 +69,13 @@ Sessions start as the `orchestrator` agent. Every request gets the smallest proc
 - **Lite**: substantial work with no risk topic. One document, `specs/<feature>/feature.md` (Request log verbatim, Specs, Decisions, Approach, Tasks), ≤ 15 REQs, one gate.
 - **Full** (SDD): risk topics (data model, migrations, the storage hard rules, auth, privacy, API contracts, dependency/CI/env changes) or more than 15 REQs. `spec.md`, `decisions.md`, `plan.md`, `tasks.md`, ≤ 30 REQs, two gates.
 
-- Subagents only for a named reason (explore, design, formal spec, context relay, parallel writers, independent check), always given document paths, never summaries.
-- Review by risk tier: low = the orchestrator rereads the diff; medium = reviewer, one lens; high = reviewer, full. Lite reviews once per feature; Full every story.
-- reviewer, investigator and verifier-spec write full reports to `.sdd/reports/` (gitignored) and reply with the verdict and the path; the orchestrator forwards the path and reads reports only when it acts on them, at gates and at loop caps. Each agent loads its own skills (map in `.claude/agents/`); project skills `lean-change` and `ui-review` live in `.claude/skills/`.
+- The orchestrator does most work itself and delegates when another context is better at the job: explorer (Haiku, read-only lookups), worker (Sonnet, fresh context or parallel units), deep-worker (Opus, hard design and debugging), checker (Sonnet, independent completion check, cannot edit code). Handoffs carry goal, reason, done criteria and document paths, never summaries.
+- Role know-how lives in skills any agent can load: `write-spec`, `plan-work`, `review-change`, `investigate`, `lean-change`, `ui-review` (in `.claude/skills/`).
+- Finished work is checked once against its requirements: the orchestrator rereads low-risk diffs; checker checks Lite and Full features at the end (all lenses for risk topics). Tests run after every story.
+- Infrastructure faults (missing `psql`/`pg_dump`, unreadable `DATABASE_URL`, a held e2e lock, a failed DB clone) go as one line in `.sdd/problems.md` and that path stops; the orchestrator shows the file at session start.
+- explorer and checker write full reports to `.sdd/reports/` (gitignored) and reply with the verdict and the path; the orchestrator forwards the path and reads reports only when it acts on them, at gates and at loop caps.
 - State lives on disk: `node scripts/spec-check.mjs next [<feature>]` returns the next step; `node scripts/spec-check.mjs <feature> [--tests [--story USn]]` runs the checks. Tests cite `<feature>/REQ-n`.
-- Spec versions are `MAJOR.MINOR`; wording fixes change nothing and go straight in as `docs(spec):` commits. Metrics in `specs/_metrics.md`.
+- Spec versions are `MAJOR.MINOR`; wording fixes change nothing and go straight in as `docs(spec):` commits. Metrics in `specs/_metrics.md`; `node scripts/session-usage.mjs [--latest n]` sums tokens and delegations from session transcripts, and `specs/_eval/replay.md` compares workflow versions on replayed tasks.
 - Branches `feature/`, `fix/`, `chore/`, `refactor/`; commits cite `US# T### REQ-#`.
 
 ### Test tiers

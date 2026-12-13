@@ -1,6 +1,6 @@
 ---
 name: ui-review
-description: Change-scoped review of UI diffs - states, accessibility, motion, layout, contrast and copy - against this project's rules. Use when reviewing a diff that touches components, pages, CSS or UI copy (the reviewer's ui-a11y lens).
+description: Change-scoped review of UI diffs - states, accessibility, motion, layout, contrast and copy - against this project's rules. Use when reviewing a diff that touches components, pages, CSS or UI copy (the checker's ui-a11y lens, or the orchestrator's own reread of a UI diff).
 ---
 
 # UI review

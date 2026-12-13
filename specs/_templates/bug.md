@@ -16,7 +16,7 @@ Expected: ... · Actual: ...
 
 ## Root cause
 
-What, where (file:line), and why. From the investigator report.
+What, where (file:line), and why. From the diagnosis (explorer report, if one was used).
 
 ## Fix
 

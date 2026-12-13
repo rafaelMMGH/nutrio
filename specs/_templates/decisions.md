@@ -10,7 +10,7 @@ One line per grilling decision: `<decision>: <reason>`. The spec doesn't repeat 
 
 - D1 <decision>: <reason>
 
-## Constraints for the planner
+## Constraints for the plan
 
 "How" details moved out of the spec (formulas, schemas, components, libraries).
 

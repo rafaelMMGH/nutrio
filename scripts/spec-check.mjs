@@ -192,7 +192,7 @@ function checkFeature(f, { specOnly = flag("--spec-only"), tests = flag("--tests
     if (!f.hasDecisions) errors.push("feature.md needs a '## Decisions' section");
   }
 
-  // "How" hints in the requirements (warnings: the verifier judges).
+  // "How" hints in the requirements (warnings: the checker judges).
   const reqText = f.layout === "feature" ? sectionText(f.text, "Specs") ?? "" : f.text.replace(/^##\s+Change log[\s\S]*$/im, "");
   reqText.split("\n").forEach((line) => {
     if (line.startsWith(">")) return;
@@ -300,19 +300,19 @@ function nextStep(f) {
   if (f.lane === "lite") {
     if (f.status === "draft") {
       if (specErrors.length) return step("fix-documents", `${specErrors.length} spec-check error(s) in the requirements`, { errors: specErrors });
-      if (!tasks.length) return step("plan", "Specs written; Approach and Tasks are missing (orchestrator, or planner for a real design choice)");
+      if (!tasks.length) return step("plan", "Specs written; Approach and Tasks are missing (orchestrator with plan-work, or deep-worker for a real design choice)");
       if (errors.length) return step("fix-documents", `${errors.length} spec-check error(s)`, { errors });
       return step("gate", "documents complete: show specs, approach, tasks and approvals for one yes, then set status planned");
     }
   } else {
     if (f.status === "draft") {
       if (errors.length) return step("fix-spec", `${errors.length} spec-check error(s)`, { errors });
-      return step("verify-then-gate-1", "spec complete: verifier-spec verify (and checklists), then Gate 1");
+      return step("gate-1", "spec complete: Gate 1 (checker judges the documents first only if a risk domain warrants a second reader)");
     }
     if (f.status === "approved") {
       if (!f.hasPlan || !tasks.length) return step("plan", "spec approved; plan.md and the first story's tasks are missing");
       if (errors.length) return step("fix-plan", `${errors.length} spec-check error(s)`, { errors });
-      return step("analyze-then-gate-2", "plan complete: verifier-spec analyze, then Gate 2");
+      return step("gate-2", "plan complete: Gate 2");
     }
   }
 

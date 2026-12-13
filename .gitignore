@@ -37,3 +37,7 @@ next-env.d.ts
 !.claude/skills/lean-change/
 !.claude/skills/ui-review/
 .sdd/
+!.claude/skills/write-spec/
+!.claude/skills/plan-work/
+!.claude/skills/review-change/
+!.claude/skills/investigate/
