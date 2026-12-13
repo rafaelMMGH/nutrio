@@ -1358,6 +1358,13 @@ test.describe("Peso goal @metric-dials-peso", () => {
     await expect(card(chat).locator(".nt-dial-mark")).toHaveCount(1);
   });
 
+  test("metric-dials-peso/REQ-27 the mark is big enough to find at 1280x768", async ({ chat }) => {
+    scenario({ weight: 74.5, goal: 70, direction: "lose" });
+    await open(chat, { width: 1280, height: 768 });
+    const at = await box(mark(chat));
+    expect(Math.hypot(at.width, at.height)).toBeGreaterThanOrEqual(9);
+  });
+
   test("metric-dials-peso/REQ-23 no mark without a goal or with the goal outside the scale; at its end it sits there, apart from the end labels", async ({ chat }) => {
     scenario({ weight: 74.5 });
     await open(chat);

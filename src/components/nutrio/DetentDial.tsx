@@ -492,11 +492,11 @@ export default function DetentDial({
       line.setAttribute("y1", String(a.y));
     }
   });
-  // A filled triangle, unlike the stroked ticks (REQ-27): tip on the ring, base 6 units outside it.
+  // A filled triangle, unlike the stroked ticks (REQ-27): tip on the ring, base 15 units outside it.
   const markPath = () => {
     if (mark === null || range === 0) return null;
     const angle = START_ANGLE + ((mark - min) / range) * SWEEP;
-    const [tip, a, b] = [polar(center, center, outer, angle), polar(center, center, outer + 6, angle - 4), polar(center, center, outer + 6, angle + 4)];
+    const [tip, a, b] = [polar(center, center, outer, angle), polar(center, center, outer + 15, angle - 8), polar(center, center, outer + 15, angle + 8)];
     return <path className="nt-dial-mark" d={`M${tip.x} ${tip.y}L${a.x} ${a.y}L${b.x} ${b.y}Z`} />;
   };
   const minLabel = polar(center, center, outer + 2, START_ANGLE - 12);
