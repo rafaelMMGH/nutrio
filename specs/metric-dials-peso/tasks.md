@@ -14,8 +14,9 @@ Format: `- [ ] T### [P] [US#] Description, cites REQ-n (path/to/file)`
 - Database migration `prisma/migrations/<timestamp>_daily_log_replaced_weight` (adds the nullable `daily_logs.replaced_weight_kg double precision`; no data change), authorized by the user in spec v1.1 (D16) so the restore is verified on the server; applied with `npm run db:migrate` at T009 only after the user's yes at that stop, then `npm run db:generate`; suggested `pg_dump` first; never `prisma migrate reset` (fallback `npx prisma migrate deploy`).
 - Storage hard rule, exception authorized by the user (spec v1.1 Approvals, D17): Deshacer hard-deletes today's `daily_logs` row only when the undone save created it and it holds nothing else (`daily_logs` has no `deleted_at` and is not in the Papelera), in the restore's single transaction; needed so the three read-only dials read "—" again (REQ-11).
 - API contract change (spec Approvals, REQ-14): `PUT /api/daily-logs/{date}` accepts new weights only in 30–150 with one decimal at most (was 20–400; `null` still clears) and with a weight also returns `replaced_weight_kg` (additive). New `POST /api/daily-logs/{date}/weight-restore` `{ today, weight_kg }` for "Deshacer" (today only, 20–400, stored unchanged, 409 unless it is the value the row's latest weight write replaced).
-- Amendment of `specs/assistant-data-scope/spec.md` REQ-19 (reached by direction, tenths, no "Te faltan 0 kg"): planned in US2 only, with the assistant code change; US1 does not touch it.
-- No new or upgraded dependency, no env or CI change. E2E full suite is local: no push.
+- Amendment of `specs/assistant-data-scope/spec.md` REQ-19 (reached by direction, tenths, direction per `metric-dials-goal` REQ-7, no "Te faltan 0 kg"; version 1.9.1 → 1.10): authorized in this spec's Approvals (D15) and applied at T025, its own commit before the assistant code (T026). Aligning that file's stale link sentence and Decision ("both links go to `/` … weight popover") to the shipped behavior needs the user's yes at Gate 2; without it T025 leaves them.
+- US2 adds no dependency, migration, env, CI or API-contract change (`/api/rag/chat` keeps its shape; only the weight answer follows the amended REQ-19).
+- No new or upgraded dependency, no env or CI change. E2E full suite is local (T030): no push.
 
 ## Phase 1: Setup
 
@@ -147,6 +148,53 @@ None: the single detailed story builds its pieces in order.
 
 ## Phase 4: US2 (P3) The goal on the Peso card
 
-- US2 (P3) outline: REQ-23, REQ-24, REQ-25, REQ-26, REQ-27 (plan "US2 design outline": goal mark, line and links, one `goalReached` rule for card and assistant, the amendment of `specs/assistant-data-scope/spec.md` REQ-19, the feature's full e2e run; detailed before US2's gate)
+Plan "US2: the goal on the Peso card". Commits cite `US2 T### REQ-n`.
+
+### Batch I: reached rule, line rules and the assistant (~280 lines)
+
+- [ ] T022 [P] [US2] Unit tests, red, cites REQ-23, REQ-24, REQ-26 (tests/unit/weight-goal.test.ts, tests/unit/peso-logic.test.ts, tests/unit/chat-metrics.test.ts)
+  - `goalReached`: lose 70 with 70.0, 68.0 and a stored 70.04 → true, 70.06 → false; gain 80 with 80.0, 81.0 → true, 79.9 → false; no goal, no direction or no weight → false (REQ-24, REQ-26). `goalGap`: 74.5/70 → 4.5; 80.0/70 → 10; 75.0/70.5 → 4.5; 79.9/80 → 0.1; 70.06/70 → 0.1; 71.3/70.1 → 1.2 exactly; 30.0/149.9 → 119.9 (NFR Precision).
+  - `pesoLine`: every REQ-24 example as parts and link ("Meta 70 kg" + "faltan 4.5 kg", "faltan 10 kg", "Meta 70.5 kg", "Meta 80 kg" + "faltan 0.1 kg"; goal without weight → "Meta 70 kg" alone; reached → "Meta alcanzada" + link "Fijar nueva meta" for lose 70 with 70.0, 68.0, 70.04 and gain 80 with 80.0, 81.0; 70.06 → "faltan 0.1 kg"; no goal → link "Sin meta" alone); "Meta 149.9 kg" + "faltan 119.9 kg" (REQ-15). `goalMark` through `pesoLimits`: W 74.5, lose 70 → 70 (65–79.5); W 65 → 70, at the end (60–70); W 60 → null (55–65); no goal → null (REQ-23).
+  - `chat-metrics.test.ts`: the rows "meta alcanzada once the progress … reaches 100%" and "just short … Te faltan 0 kg" are replaced by direction rows, the row passed through `ragAnswer(…, { weightGoalRow })`: first 60, now 80, lose 70 → "Te faltan 10 kg para tu meta de 70 kg."; gain 80 with 81.0 → "¡Ya alcanzaste tu meta de 80 kg!"; lose 70 with 70.04 → reached, 70.06 → "Te faltan 0.1 kg para tu meta de 70 kg."; lose 50 with 50.04 → reached (no "Te faltan 0 kg"); lose 65, first 65, now 66 → "Te faltan 1 kg" (the first weight no longer counts); a row whose goal differs from the active one → inferred direction. Rows seeded without a goal row keep their answers. Each cites `metric-dials-peso/REQ-26`.
+  - **Done** red for the missing functions and the changed rows (the guard rows that already pass are noted).
+- [ ] T023 [P] [US2] Assistant e2e through the route, red, cites REQ-26 (tests/e2e/metric-dials-peso.spec.ts)
+  - `test.describe("assistant @metric-dials-peso")`, seeds by SQL (`seedLogs`, `setGoals`, `setGoalRow`), answers through `ask(chatContext.request, "Mi peso")`: first 60 then 80 with a row (lose 70) → "Te faltan 10 kg para tu meta de 70 kg." (`@smoke`); gain 80 with 81.0 → "¡Ya alcanzaste tu meta de 80 kg!"; no goal → "No has fijado meta de peso."; lose 70 with 70.04 → reached; 70.06 → "Te faltan 0.1 kg para tu meta de 70 kg.". The route must read the row: the first and the 70.04 rows are red today (old ratio rule).
+  - **Done** `npm run test:e2e:tag -- "assistant @metric-dials-peso"` red for those rows.
+- [ ] T024 [US2] Reached rule, distance, Peso line and goal mark rules, cites REQ-23, REQ-24, REQ-26 (src/lib/weight-goal.ts, src/components/nutrio/peso-logic.ts)
+  - Plan "US2": `goalReached`, `goalGap` in tenths; `pesoLine` with numbers as `String(toTenths(x) / 10)`; `goalMark` ends included. No React, `next/*` or Prisma imports.
+  - **Done** `npx tsx --test tests/unit/weight-goal.test.ts tests/unit/peso-logic.test.ts` green; `npm run check` red only for the T022 assistant rows.
+- [ ] T025 [US2] Amend `assistant-data-scope` REQ-19 to the direction rule, cites REQ-26 (specs/assistant-data-scope/spec.md)
+  - REQ-19: "meta alcanzada" when the latest weight, rounded to tenths half up, is at or below the goal for Disminuir or at or above for Aumentar, direction per `metric-dials-goal` REQ-7 (latest history row, inferred without one), no goal no direction; the distance in tenths; the sentences on progress from the first weight, ratio ≥ 1, "start === goal" and "Te faltan 0 kg" removed (D10, D15). Version 1.9.1 → 1.10 and a change-log row citing `metric-dials-peso` REQ-26. The stale link sentence and Decision ("both links go to `/` … weight popover") only with the user's yes (tasks Approvals).
+  - **Done** `node scripts/spec-check.mjs assistant-data-scope` 0 errors; no other REQ touched.
+- [ ] T026 [US2] The assistant counts the goal by direction, cites REQ-26 (src/app/api/rag/chat/route.ts, src/lib/domain/chat.ts, src/lib/domain/chat-metrics.ts, src/lib/progress.ts, tests/unit/progress.test.ts, tests/shared/progress-fixture.ts)
+  - Plan "US2" Assistant: the route reads the latest row (`findMany` by `seq`, `latestRow`) inside its `try`; `ragAnswer` option `weightGoalRow` (default null) reaches `weightAnswer` through `BUILDERS`; `goalDirection` + `goalReached` / `goalGap` replace `ratio >= 1` and `Math.abs(latest − goal)`. `weightStats` loses `goal` and `ratio`; their asserts and the fixture's `ratio` and progress comments go with them (`assistant-parity.spec.ts` reads neither).
+  - **Done** T022 and T023 green; `npm run check` green; `npx playwright test tests/e2e/assistant-progress.spec.ts tests/e2e/assistant-parity.spec.ts` no new failure against T001.
+
+**Commit points I:** `US2 T022-T023 REQ-26: failing reached rule, Peso line and assistant tests`, `US2 T024 REQ-24: reached rule, distance, Peso line and goal mark rules`, `US2 T025 REQ-26: assistant-data-scope REQ-19 counts the goal by direction`, `US2 T026 REQ-26: the assistant counts the goal by direction`.
+
+### Batch J: mark and line on the card (~300 lines)
+
+- [ ] T027 [US2] E2E, written first and shown red, cites REQ-15, REQ-23, REQ-24, REQ-25, REQ-26, REQ-27 (tests/e2e/metric-dials-peso.spec.ts)
+  - `test.describe("Peso goal @metric-dials-peso")`, seeds by SQL. Mark (REQ-23): W 74.5, lose 70 → one `.nt-dial-mark`, its centre's angle from the dial centre that of 70 on 65–79.5 within 2° (`@smoke`); no goal → none; lose 70 with W 60 → none; with W 65 → at the maximum end, its box apart from the end-label boxes when they show.
+  - Mark and links without colour (REQ-27): the mark is a filled path, not a `line` like the ticks; its fill measures ≥ 3:1 against the tile in light and dark; "Sin meta" and "Fijar nueva meta" are underlined links; a greyscale screenshot of the tile to `test-results/`.
+  - Line (REQ-24): every REQ-24 example, read from `.nt-dial-line` (`@smoke` for "Meta 70 kg · faltan 4.5 kg"); 70.04 → readout "70.0" and "Meta alcanzada · Fijar nueva meta"; 70.06 → "70.1" and "faltan 0.1 kg"; goal set without weight → "Meta 70 kg"; no goal → "Sin meta". The line follows the saved weight: from 74.5, ArrowDown ×5 keeps "faltan 4.5 kg" during the 600 ms pause (`page.clock`) and reads "faltan 4 kg" after the save. "Sin meta" and "Fijar nueva meta" open `/settings` with "Meta de peso" in the viewport at 1440×900 and 360×800. Tab after "Subir 0.1 kg" reaches the link; its focus indicator ≥ 3:1 and inside the tile.
+  - Agreement (REQ-26): for the T023 seeds the card reads "Meta 70 kg · faltan 10 kg", "Meta alcanzada", "Sin meta", "Meta alcanzada" (70.04) and "faltan 0.1 kg" (70.06), as the assistant does in T023.
+  - Nothing on reaching (REQ-25): lose 70 with W 70.2, ArrowDown ×4 saves 69.8; `users.weight_goal_kg` stays 70, the goal-row count is unchanged, the line reads "Meta alcanzada" and no "%" shows in the tile.
+  - Fit (REQ-15): gain 149.9 with W 30.0 at 360×800 shows "Meta 149.9 kg · faltan 119.9 kg" in full (two lines, no clip, apart from readout, − , + and label); the same seed at the five sizes keeps the existing fit checks (no page scroll, no clipped tile, four equal dials).
+  - **Done** `npm run test:e2e:tag -- "Peso goal @metric-dials-peso"` red.
+- [ ] T028 [US2] Goal mark and Peso line, cites REQ-15, REQ-23, REQ-24, REQ-25, REQ-27 (src/components/nutrio/DetentDial.tsx, src/components/nutrio/detent-dial.css, src/components/nutrio/PesoTile.tsx, src/components/nutrio/dashboard.css)
+  - Plan "US2" Mark and Line: `mark` prop drawn as a filled triangle outside the tick ring (read-only dials unchanged); `goalMark` over the applied `limits`; `pesoLine` with the saved W, parts in `nowrap` spans joined by " · ", `next/link` to `/settings#meta-de-peso`, Peso's line without `aria-hidden`; the card focus rule gains `a`. Breakpoints 937/938 only; no class named after a Tailwind utility.
+  - **Done** T027 green; T012, T015, T017, T019 rows still green; `npx playwright test tests/e2e/metric-dials.spec.ts tests/e2e/dashboard.spec.ts tests/e2e/dashboard-real-data.spec.ts` no new failure against T001; `npm run check` green.
+
+**Commit points J:** `US2 T027 REQ-24: failing goal mark and Peso line tests`, `US2 T028 REQ-24: goal mark and line on the Peso card`.
+
+### Batch K: story checks and the feature's full suite
+
+- [ ] T029 [US2] Story checks, cites REQ-23, REQ-24, REQ-25, REQ-26, REQ-27 (no files)
+  - `npm run test:e2e:tag -- @metric-dials-peso`; `npm run test:e2e:smoke`; `npm run check`; `node scripts/spec-check.mjs metric-dials-peso --tests --story US2` (REQ-23 to REQ-27 each cited by a test). Screenshots of the Peso card with a goal (mark and line) at the five sizes, 390×844, 360×800, dark and greyscale into `test-results/` for the final gate.
+  - **Done** all green.
+- [ ] T030 [US2] Full e2e suite once, after every review round of US2, cites REQ-1, REQ-27 (no files)
+  - `npm run test:e2e` (3 workers; respect the e2e lock; never `next build` in place), the feature's one full run (constitution 1).
+  - **Done** only T001's known failures remain (decisions.md "Accepted with known issues"); no `next dev` left on :3200+, no `*-e2e` database left.
 
 **Done when:** US2 reviewed and committed.
