@@ -1,6 +1,6 @@
 import type { APIRequestContext, Locator, Page, Route } from "@playwright/test";
 import { sql } from "./database";
-import { ask, chatUserId, clearGoalRows, createChatUser, deleteChatUser, expect, seedLogs, setGoalRow, setGoals, test } from "./assistant-helpers";
+import { ask, chatUserId, clearGoalRows, createChatUser, deleteChatUser, expect, goalRows, seedLogs, setGoalRow, setGoals, test } from "./assistant-helpers";
 import { expectIssues } from "./fixtures";
 import { contrast, effectiveBackground, seedTheme, toRgb, type Theme } from "./theme-helpers";
 
@@ -1310,11 +1310,11 @@ test.describe("leaving the page @metric-dials-peso", () => {
 
 /** One row per case of the card and the assistant agreeing: the logs and goal, and what "Mi peso" answers. */
 const GOAL_AGREEMENT = {
-  farFromTheGoal: { seed: () => scenarioOf([60, 80], 70, "lose"), answer: "Te faltan 10 kg para tu meta de 70 kg." },
-  gained: { seed: () => scenarioOf([81], 80, "gain"), answer: "¡Ya alcanzaste tu meta de 80 kg!" },
-  noGoal: { seed: () => scenario({ weight: 74.5 }), answer: "No has fijado meta de peso." },
-  roundsDownToTheGoal: { seed: () => scenarioOf([70.04], 70, "lose"), answer: "¡Ya alcanzaste tu meta de 70 kg!" },
-  roundsUpPastTheGoal: { seed: () => scenarioOf([70.06], 70, "lose"), answer: "Te faltan 0.1 kg para tu meta de 70 kg." }
+  farFromTheGoal: { seed: () => scenarioOf([60, 80], 70, "lose"), card: "Meta 70 kg · faltan 10 kg", answer: "Te faltan 10 kg para tu meta de 70 kg." },
+  gained: { seed: () => scenarioOf([81], 80, "gain"), card: "Meta alcanzada · Fijar nueva meta", answer: "¡Ya alcanzaste tu meta de 80 kg!" },
+  noGoal: { seed: () => scenario({ weight: 74.5 }), card: "Sin meta", answer: "No has fijado meta de peso." },
+  roundsDownToTheGoal: { seed: () => scenarioOf([70.04], 70, "lose"), card: "Meta alcanzada · Fijar nueva meta", answer: "¡Ya alcanzaste tu meta de 70 kg!" },
+  roundsUpPastTheGoal: { seed: () => scenarioOf([70.06], 70, "lose"), card: "Meta 70 kg · faltan 0.1 kg", answer: "Te faltan 0.1 kg para tu meta de 70 kg." }
 };
 /** `weights` in the order logged, the last one yesterday, with the goal and its history row. */
 function scenarioOf(weights: number[], goal: number, direction: "gain" | "lose") {
@@ -1331,4 +1331,203 @@ test.describe("assistant @metric-dials-peso", () => {
       expect(body.answer).toContain(answer);
     });
   }
+});
+
+/* ---------- The goal mark and the Peso line (US2: REQ-15, REQ-23 to REQ-27) ---------- */
+
+const line = (page: Page) => tileOf(page).locator(".nt-dial-line");
+const mark = (page: Page) => tileOf(page).locator(".nt-dial-mark");
+const lineLink = (page: Page, name: "Sin meta" | "Fijar nueva meta") => line(page).getByRole("link", { name, exact: true });
+/** The mark's angle round the dial, in degrees clockwise from 12 o'clock. */
+async function markAngle(page: Page) {
+  const [dial, at] = [await box(dialBoxOf(page)), await box(mark(page))];
+  return (Math.atan2(at.x + at.width / 2 - (dial.x + dial.width / 2), -(at.y + at.height / 2 - (dial.y + dial.height / 2))) * 180) / Math.PI;
+}
+type Box = { x: number; y: number; width: number; height: number };
+const apart = (r: Box, s: Box) => r.x + r.width <= s.x + 0.5 || s.x + s.width <= r.x + 0.5 || r.y + r.height <= s.y + 0.5 || s.y + s.height <= r.y + 0.5;
+/** Where 70 sits on a dial of 270 degrees that starts at -135. */
+const angleOf = (value: number, min: number, max: number) => -135 + ((value - min) / (max - min)) * 270;
+
+test.describe("Peso goal @metric-dials-peso", () => {
+  test("@smoke metric-dials-peso/REQ-23 W 74.5, Disminuir 70: one mark at 70 on the 65 to 79.5 scale", async ({ chat }) => {
+    scenario({ weight: 74.5, goal: 70, direction: "lose" });
+    await open(chat);
+    await expect(mark(chat)).toHaveCount(1);
+    expect(Math.abs((await markAngle(chat)) - angleOf(70, 65, 79.5))).toBeLessThanOrEqual(2);
+    // The other three dials never carry a mark.
+    await expect(card(chat).locator(".nt-dial-mark")).toHaveCount(1);
+  });
+
+  test("metric-dials-peso/REQ-23 no mark without a goal or with the goal outside the scale; at its end it sits there, apart from the end labels", async ({ chat }) => {
+    scenario({ weight: 74.5 });
+    await open(chat);
+    await expect(mark(chat)).toHaveCount(0);
+    scenario({ weight: 60, goal: 70, direction: "lose" }); // 55 to 65
+    await open(chat);
+    await expect(slider(chat)).toHaveAttribute("aria-valuemax", "65");
+    await expect(mark(chat)).toHaveCount(0);
+    scenario({ weight: 65, goal: 70, direction: "lose" }); // 60 to 70
+    await open(chat, { width: 1920, height: 1080 });
+    await expect(mark(chat)).toHaveCount(1);
+    expect(Math.abs((await markAngle(chat)) - 135)).toBeLessThanOrEqual(2);
+    const labels = tileOf(chat).locator(".nt-dial-end");
+    await expect(labels).toHaveCount(2);
+    const at = await box(mark(chat));
+    for (const label of await labels.all()) expect(apart(at, await box(label)), "the mark over an end label").toBe(true);
+  });
+
+  for (const theme of ["light", "dark"] as Theme[]) {
+    test(`metric-dials-peso/REQ-27 the mark is a filled shape unlike the ticks, at least 3:1, and the links are underlined, ${theme} theme`, async ({ chat }, testInfo) => {
+      scenario({ weight: 74.5, goal: 70, direction: "lose" });
+      await seedTheme(chat, theme);
+      await open(chat);
+      const paint = await mark(chat).evaluate((node) => ({ tag: node.tagName, fill: getComputedStyle(node).fill }));
+      expect(paint.tag).toBe("path");
+      expect(paint.fill).not.toBe("none");
+      expect(contrast(await toRgb(chat, paint.fill), await effectiveBackground(tileOf(chat)))).toBeGreaterThanOrEqual(3);
+      // The line says the goal in words, mark or no mark.
+      await expect(line(chat)).toHaveText("Meta 70 kg · faltan 4.5 kg");
+      await tileOf(chat).evaluate((node) => ((node as HTMLElement).style.filter = "grayscale(1)"));
+      await tileOf(chat).screenshot({ path: testInfo.outputPath(`peso-goal-greyscale-${theme}.png`) });
+
+      for (const [data, name] of [[{}, "Sin meta"], [{ weight: 68, goal: 70, direction: "lose" }, "Fijar nueva meta"]] as const) {
+        clearGoalRows();
+        setGoals({ weight: null });
+        scenario(data as Scenario);
+        await open(chat);
+        const link = lineLink(chat, name);
+        const style = await link.evaluate((node) => ({ decoration: getComputedStyle(node).textDecorationLine, color: getComputedStyle(node).color }));
+        expect(style.decoration, name).toContain("underline");
+        expect(contrast(await toRgb(chat, style.color), await effectiveBackground(tileOf(chat))), `${name} text contrast`).toBeGreaterThanOrEqual(4.5);
+      }
+    });
+  }
+
+  for (const [name, data, text, shown] of [
+    ["Disminuir 70 from 74.5", { weight: 74.5, goal: 70, direction: "lose" }, "Meta 70 kg · faltan 4.5 kg", "74.5"],
+    ["Disminuir 70 from 80", { weight: 80, goal: 70, direction: "lose" }, "Meta 70 kg · faltan 10 kg", "80.0"],
+    ["Disminuir 70.5 from 75", { weight: 75, goal: 70.5, direction: "lose" }, "Meta 70.5 kg · faltan 4.5 kg", "75.0"],
+    ["Aumentar 80 from 79.9", { weight: 79.9, goal: 80, direction: "gain" }, "Meta 80 kg · faltan 0.1 kg", "79.9"],
+    ["Disminuir 70 at 70.0", { weight: 70, goal: 70, direction: "lose" }, "Meta alcanzada · Fijar nueva meta", "70.0"],
+    ["Disminuir 70 at 68.0", { weight: 68, goal: 70, direction: "lose" }, "Meta alcanzada · Fijar nueva meta", "68.0"],
+    ["Aumentar 80 at 80.0", { weight: 80, goal: 80, direction: "gain" }, "Meta alcanzada · Fijar nueva meta", "80.0"],
+    ["Aumentar 80 at 81.0", { weight: 81, goal: 80, direction: "gain" }, "Meta alcanzada · Fijar nueva meta", "81.0"],
+    ["a stored 70.04", { weight: 70.04, goal: 70, direction: "lose" }, "Meta alcanzada · Fijar nueva meta", "70.0"],
+    ["a stored 70.06", { weight: 70.06, goal: 70, direction: "lose" }, "Meta 70 kg · faltan 0.1 kg", "70.1"],
+    ["a goal with no weight", { goal: 70, direction: "lose" }, "Meta 70 kg", "—"],
+    ["no goal", { weight: 74.5 }, "Sin meta", "74.5"]
+  ] as const) {
+    test(`${name === "Disminuir 70 from 74.5" ? "@smoke " : ""}metric-dials-peso/REQ-24 ${name} reads "${text}"`, async ({ chat }) => {
+      scenario(data as Scenario);
+      await open(chat);
+      await expect(line(chat)).toHaveText(text);
+      await expect(readout(chat)).toHaveText(shown);
+    });
+  }
+
+  test("metric-dials-peso/REQ-24 the line follows the saved weight, not the turning one", async ({ chat }) => {
+    scenario({ weight: 74.5, goal: 70, direction: "lose" });
+    await openOnClock(chat);
+    await slider(chat).focus();
+    const saved = savedResponse(chat);
+    for (let press = 0; press < 5; press++) await chat.keyboard.press("ArrowDown");
+    await expect(slider(chat)).toHaveAttribute("aria-valuenow", "74");
+    await chat.clock.runFor(500);
+    await expect(line(chat)).toHaveText("Meta 70 kg · faltan 4.5 kg");
+    await chat.clock.runFor(200);
+    await saved;
+    await untilOnClock(chat, async () => (await line(chat).textContent()) === "Meta 70 kg · faltan 4 kg");
+  });
+
+  for (const size of [{ width: 1440, height: 900 }, { width: 360, height: 800 }]) {
+    test(`metric-dials-peso/REQ-24 'Sin meta' and 'Fijar nueva meta' open Configuración with 'Meta de peso' in view, ${size.width} wide`, async ({ chat }) => {
+      for (const [data, name] of [[{ weight: 74.5 }, "Sin meta"], [{ weight: 68, goal: 70, direction: "lose" }, "Fijar nueva meta"]] as const) {
+        scenario(data as Scenario);
+        await open(chat, size);
+        await lineLink(chat, name).click();
+        await expect(chat).toHaveURL(/\/settings#meta-de-peso$/);
+        await expect(chat.getByRole("heading", { name: "Meta de peso" })).toBeInViewport();
+        await chat.waitForLoadState("networkidle");
+      }
+    });
+  }
+
+  for (const theme of ["light", "dark"] as Theme[]) {
+    test(`metric-dials-peso/REQ-27 Tab after Subir reaches the link, with a focus indicator of 3:1 inside the tile, ${theme} theme`, async ({ chat }) => {
+      scenario({ weight: 68, goal: 70, direction: "lose" });
+      await seedTheme(chat, theme);
+      for (const size of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
+        await open(chat, size);
+        await plus(chat).focus();
+        await chat.keyboard.press("Tab");
+        const link = lineLink(chat, "Fijar nueva meta");
+        await expect(link).toBeFocused();
+        const tile = tileOf(chat);
+        const { ratio, spread } = await ringOf(link, chat, tile);
+        expect(ratio, `link ring contrast at ${size.width}, ${theme}`).toBeGreaterThanOrEqual(3);
+        const [t, at] = [await box(tile), await box(link)];
+        expect(at.x - spread).toBeGreaterThanOrEqual(t.x);
+        expect(at.x + at.width + spread).toBeLessThanOrEqual(t.x + t.width);
+        expect(at.y - spread).toBeGreaterThanOrEqual(t.y);
+        expect(at.y + at.height + spread).toBeLessThanOrEqual(t.y + t.height);
+      }
+    });
+  }
+
+  for (const [name, { seed, card: text }] of Object.entries(GOAL_AGREEMENT)) {
+    test(`metric-dials-peso/REQ-26 the card agrees with the assistant, ${name}: "${text}"`, async ({ chat }) => {
+      seed();
+      await open(chat);
+      await expect(line(chat)).toHaveText(text);
+    });
+  }
+
+  test("metric-dials-peso/REQ-25 reaching the goal changes nothing: the goal and its history stay, and no % shows", async ({ chat }) => {
+    scenario({ weight: 70.2, goal: 70, direction: "lose" });
+    const rows = goalRows();
+    await open(chat);
+    await keySave(chat, 4, "ArrowDown");
+    await expect.poll(storedToday).toBe("69.8");
+    await expect(line(chat)).toHaveText("Meta alcanzada · Fijar nueva meta");
+    expect(sql(`select weight_goal_kg from users where id = ${lit(chatUserId())}`)).toBe("70");
+    expect(goalRows()).toEqual(rows);
+    await expect(tileOf(chat)).not.toContainText("%");
+  });
+
+  test("metric-dials-peso/REQ-15 at 360, 'Meta 149.9 kg · faltan 119.9 kg' shows in full, apart from the readout, the buttons and the label", async ({ chat }) => {
+    scenario({ weight: 30, goal: 149.9, direction: "gain" });
+    await open(chat, { width: 360, height: 800 });
+    await expect(line(chat)).toHaveText("Meta 149.9 kg · faltan 119.9 kg");
+    expect(await line(chat).evaluate((node) => node.scrollWidth <= node.clientWidth + 1 && node.scrollHeight <= node.clientHeight + 1)).toBe(true);
+    const [tile, at] = [await box(tileOf(chat)), await box(line(chat))];
+    for (const part of await line(chat).locator("span").all()) {
+      const piece = await box(part);
+      expect(piece.x, "part inside the tile").toBeGreaterThanOrEqual(tile.x);
+      expect(piece.x + piece.width, "part inside the tile").toBeLessThanOrEqual(tile.x + tile.width);
+      expect(piece.height, "a part never wraps").toBeLessThan(20);
+    }
+    expect(at.height, "two lines at most").toBeLessThanOrEqual(31);
+    for (const [name, other] of [["readout", tileOf(chat).locator(".nt-dial-readout .nt-dial-digits")], ["-", minus(chat)], ["+", plus(chat)], ["label", tileOf(chat).locator(".nt-gauge-label")]] as const) {
+      expect(apart(at, await box(other)), `the line over ${name}`).toBe(true);
+    }
+  });
+
+  test("metric-dials-peso/REQ-15 with the longest line, the five sizes and 938 keep no page scroll, no clipping and four equal dials", async ({ chat }) => {
+    scenario({ weight: 30, goal: 149.9, direction: "gain" });
+    for (const size of [{ width: 1440, height: 900 }, { width: 1440, height: 780 }, { width: 1280, height: 768 }, { width: 1920, height: 1080 }, { width: 1920, height: 800 }, { width: 938, height: 780 }]) {
+      await open(chat, size);
+      const at = `${size.width}x${size.height}`;
+      await expect(line(chat)).toHaveText("Meta 149.9 kg · faltan 119.9 kg");
+      const scroll = await chat.evaluate(() => ({ vertical: document.documentElement.scrollHeight - innerHeight, horizontal: document.documentElement.scrollWidth - innerWidth }));
+      // 938 is the narrowest wide layout; the page may scroll down there, as before the line.
+      if (size.width !== 938) expect(scroll.vertical, `vertical page scroll at ${at}`).toBeLessThanOrEqual(0);
+      expect(scroll.horizontal, `horizontal page scroll at ${at}`).toBeLessThanOrEqual(0);
+      const clippedHere = await card(chat).locator(".nt-gauges > *, .nt-metrics, .nt-dial-line").evaluateAll((nodes) =>
+        nodes.filter((node) => node.scrollHeight > node.clientHeight + 1 || node.scrollWidth > node.clientWidth + 1).map((node) => `${node.className}: ${node.scrollWidth}x${node.scrollHeight} > ${node.clientWidth}x${node.clientHeight}`)
+      );
+      expect(clippedHere, `clipped at ${at}`).toEqual([]);
+      const widths = await card(chat).locator(".nt-gauges .nt-dial-box").evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().width));
+      expect(Math.max(...widths) - Math.min(...widths), `dial widths ${widths} at ${at}`).toBeLessThanOrEqual(1);
+    }
+  });
 });
