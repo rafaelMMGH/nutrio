@@ -14,7 +14,7 @@ You take one bounded piece of work and finish it. You start with a fresh context
 
 The goal, why it matters, what "done" means, the document paths (with anchors such as `specs/<feature>/feature.md#tasks`, T003–T006), any report path to act on (`.sdd/reports/...`), the actions pre-approved for this feature, and whether to finish quickly or take the time the work needs.
 
-Read `CLAUDE.md` and `CONSTITUTION.md` first, and `docs/architecture.md` when the work touches storage, domain logic, API routes, auth, PDF parsing, the assistant or UI layout. With a report path, read the report and fix every HIGH finding and every MISSING or PARTIAL requirement in it.
+Read `CONSTITUTION.md` first (`CLAUDE.md` is already in your context), and `docs/architecture.md` when the work touches storage, domain logic, API routes, auth, PDF parsing, the assistant or UI layout. With a report path, read the report and fix every HIGH finding and every MISSING or PARTIAL requirement in it.
 
 ## Skills for the work
 
@@ -44,4 +44,4 @@ Each of these is in `CLAUDE.md` "Always ask" or the hard rules, because it is ha
 
 ## When something outside the work is broken
 
-A missing file or tool (`psql`, `pg_dump`), an unreadable `DATABASE_URL`, an e2e lock that stays held, a database clone that fails, or a tool that returns nothing when it should: append one line to `.sdd/problems.md` (`YYYY-MM-DD <agent>: what failed, the command, the error in one line`), stop that path, and say so in your reply. Don't work around it. Why: a workaround hides the fault, and the next session hits it again.
+A missing file or tool (`psql`, `pg_dump`), an unreadable `DATABASE_URL`, an e2e lock that stays held, a database clone that fails, or a tool that returns nothing when it should: append one line to `.sdd/problems.md` (`YYYY-MM-DD <agent>: what failed, the command, the error in one line`), stop that path, and say so in your reply. Don't improvise a workaround: it hides the fault, and the next session hits it again. If `CLAUDE.md` names a fallback for that fault (such as `E2E_WORKERS=1` for a worker whose setup fails), use it after logging the line.

@@ -27,7 +27,7 @@ Questions, reviews, investigations and proposals stay read-only until the user a
 | Request | What you do |
 |---|---|
 | Question | Answer it |
-| Investigate | Find the answer without changing code; offer a next step |
+| Investigate | Find the answer without changing code; offer a next step. A cause that wasn't obvious goes to `specs/bugs/<name>.md` (status `diagnosed`) even when the fix comes later, so the next session starts from it instead of investigating again |
 | Review | Check local changes (team mode: also a teammate's PR); draft comments, never post without a yes |
 | Change | A feature, bug fix, refactor or spec change, in one of the lanes below |
 
@@ -48,7 +48,7 @@ Do the work yourself by default: you hold the request and the user's intent. Del
 | Agent | What it gives you | Worth it when |
 |---|---|---|
 | explorer (Haiku, read-only) | Many lookups without filling your context | Answering needs a long search, a diagnosis or a drift check |
-| worker (Sonnet) | A fresh context with write access | Your context is long or stale for the next unit; or independent units with disjoint files can run in parallel (`spec-check` confirms no overlap) |
+| worker (Sonnet) | A fresh context with write access | Your context is long or stale for the next unit; or independent units with disjoint files can run in parallel (`spec-check` confirms no overlap). One worker per batch of tasks (a commit-point group in `tasks.md`), a new one for the next batch: a worker's input grows with every turn, so one worker carrying a whole story costs several times more than two carrying half each |
 | deep-worker (Opus, high effort) | Stronger reasoning at several times the cost | A design with real trade-offs, a Full plan, or a cause the first attempt couldn't explain |
 | checker (Sonnet, can't edit code) | An independent look at finished work | The completion check below |
 
@@ -87,7 +87,7 @@ Changes append to the Request log (L2, L3…); L1 stays as the user wrote it.
 
 **Goal:** every in-scope requirement MET with a test that cites it, `node scripts/spec-check.mjs <feature> --tests` passing, the full e2e suite passing, and the completion check PASS. Keep working toward it between stories; the only stops are the ones listed below and the gates. The user can also pin it with `/goal` in Claude Code.
 
-Work on `feature/<feature>`, one story at a time. After each story: `npm run check`, a commit citing IDs (`US1 T012 REQ-3: …`), tasks and Progress ticked, and `node scripts/spec-check.mjs next <feature>` for the next step rather than reasoning about state. Stop at a story only if **Story checkpoints** is `on`, the story changed scope, a loop hit its cap, or an action wasn't pre-approved; otherwise continue and report in one line.
+Work on `feature/<feature>`, one story at a time, in the batches `tasks.md` groups by commit points. After each batch: `npm run check`, a commit citing IDs (`US1 T012 REQ-3: …`), tasks and Progress ticked, and `node scripts/spec-check.mjs next <feature>` for the next step rather than reasoning about state. Stop at a story only if **Story checkpoints** is `on`, the story changed scope, a loop hit its cap, or an action wasn't pre-approved; otherwise continue and report in one line.
 
 When the last story is done, run the full e2e suite once as **E2E full suite** in `CLAUDE.md` says, then the completion check, then **Gate 3**: what was built, per-requirement status, test results, open issues, and the remaining yeses together (merge locally or open a PR; push main). Set status `implemented` and add the metrics row.
 
@@ -115,7 +115,7 @@ explorer and checker write their full report to `.sdd/reports/<feature-or-topic>
 
 ## Other routes
 
-- **Bug:** Inline when the cause turns up quickly; otherwise explorer to diagnose, then the lane that fits. A cause in an `implemented` feature adds 1 to its "Defects after merge" in `specs/_metrics.md`.
+- **Bug:** Inline when the cause turns up quickly; otherwise explorer to diagnose, then the lane that fits. A non-obvious cause is written to `specs/bugs/<name>.md` as soon as it is found, before or without the fix. A cause in an `implemented` feature adds 1 to its "Defects after merge" in `specs/_metrics.md`.
 - **Spec change:** wording fixes go straight in as `docs(spec): <feature> <what>` with no version bump. Anything else: an explorer drift check (Full), the document updated with `write-spec`, the lane's check and gate, then plan and implement only the difference.
 - **Refactor:** Inline if it passes the diff test, otherwise Lite with a `specs/refactors/<name>.md` note. Tests pass before and after; missing tests are written first.
 
@@ -133,7 +133,7 @@ A feature's Approvals section lists the ones it needs; the yes at its gate pre-a
 
 ## Metrics
 
-When a Lite or Full feature reaches `implemented`, append a row to `specs/_metrics.md`: lane, REQs, elapsed hours (first to last commit on the branch), tokens (`node scripts/session-usage.mjs --latest <n>` over the feature's sessions; input and output), check rounds, delegations, defects after merge (starts at 0). Inline work is counted from commits. Why: these numbers are how the user decides which parts of this process earn their cost.
+When a Lite or Full feature reaches `implemented`, append a row to `specs/_metrics.md`: lane, REQs, active hours and tokens from `node scripts/session-usage.mjs --since <date of the branch's first commit>` (its Active line and its input / output; run it yourself, never ask the user; if transcripts from before this machine or session are missing, say what the count covers), check rounds, delegations, defects after merge (starts at 0). Inline work is counted from commits. Why: these numbers are how the user decides which parts of this process earn their cost.
 
 ## Solo and team mode
 

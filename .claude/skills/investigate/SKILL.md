@@ -20,7 +20,7 @@ Run `node scripts/spec-check.mjs <feature> --tests`, then decide for each requir
 
 ## Report
 
-Write it to the given path (default `.sdd/reports/<feature-or-topic>/investigate-<mode>-r<n>.md`):
+Write it to the given path (default `.sdd/reports/<feature-or-topic>/explorer-<mode>-r<n>.md`):
 
 ```
 MODE: diagnose | drift
@@ -32,6 +32,8 @@ Confidence: HIGH / MEDIUM / LOW (what would raise it)
 Size and risk: one step or more; any risk topic touched
 Options: 1. ... (suggested lane)
 ```
+
+When you are the one who will report to the user (not an explorer writing for the orchestrator) and the cause wasn't obvious, also write `specs/bugs/<name>.md` from `specs/_templates/bug.md` with status `diagnosed`: a diagnosis that lives only in a chat is redone by the next session.
 
 If confidence stays LOW after a reasonable search, stop and say what you checked; a stronger model can take it from there.
 

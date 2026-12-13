@@ -19,4 +19,4 @@ Reply in 4 lines: verdict and scope, test and finding counts, the report path, t
 
 ## When something outside the work is broken
 
-A missing file or tool (`psql`, `pg_dump`), an unreadable `DATABASE_URL`, an e2e lock that stays held, a database clone that fails, or a tool that returns nothing when it should: append one line to `.sdd/problems.md` (`YYYY-MM-DD <agent>: what failed, the command, the error in one line`), stop that path, and say so in your reply. Don't work around it. Why: a workaround hides the fault, and the next session hits it again.
+A missing file or tool (`psql`, `pg_dump`), an unreadable `DATABASE_URL`, an e2e lock that stays held, a database clone that fails, or a tool that returns nothing when it should: append one line to `.sdd/problems.md` (`YYYY-MM-DD <agent>: what failed, the command, the error in one line`), stop that path, and say so in your reply. Don't improvise a workaround: it hides the fault, and the next session hits it again. If `CLAUDE.md` names a fallback for that fault (such as `E2E_WORKERS=1` for a worker whose setup fails), use it after logging the line.

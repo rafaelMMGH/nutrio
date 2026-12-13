@@ -64,19 +64,11 @@ No agent or teammate performs these without the user's explicit yes:
 - Usage limits: tight (the plan's cap is often reached); finish the unit in progress before starting another, and use Opus only when it changes the outcome
 - Subagents: I ask for them. When the orchestrator's rules call for explorer, worker, deep-worker or checker, spawn it without waiting for another request.
 
-Sessions start as the `orchestrator` agent. Every request gets the smallest process its risk allows (ODD entry):
+Sessions start as the `orchestrator` agent. `.claude/agents/orchestrator.md` holds the lanes (Inline; Lite, at most 15 REQs; Full, at most 30), delegation, the completion check and reports; the role know-how is in the skills under `.claude/skills/`.
 
-- **Inline**: small, low-risk changes that pass the diff test (resumable from the request plus `git diff`, one meaningful step). The orchestrator does them itself, test first, no subagents, no document; the commit body carries Cause/Fix/Test.
-- **Lite**: substantial work with no risk topic. One document, `specs/<feature>/feature.md` (Request log verbatim, Specs, Decisions, Approach, Tasks), ≤ 15 REQs, one gate.
-- **Full** (SDD): risk topics (data model, migrations, the storage hard rules, auth, privacy, API contracts, dependency/CI/env changes) or more than 15 REQs. `spec.md`, `decisions.md`, `plan.md`, `tasks.md`, ≤ 30 REQs, two gates.
-
-- The orchestrator does most work itself and delegates when another context is better at the job: explorer (Haiku, read-only lookups), worker (Sonnet, fresh context or parallel units), deep-worker (Opus, hard design and debugging), checker (Sonnet, independent completion check, cannot edit code). Handoffs carry goal, reason, done criteria and document paths, never summaries.
-- Role know-how lives in skills any agent can load: `write-spec`, `plan-work`, `review-change`, `investigate`, `lean-change`, `ui-review` (in `.claude/skills/`).
-- Finished work is checked once against its requirements: the orchestrator rereads low-risk diffs; checker checks Lite and Full features at the end (all lenses for risk topics). Tests run after every story.
-- Infrastructure faults (missing `psql`/`pg_dump`, unreadable `DATABASE_URL`, a held e2e lock, a failed DB clone) go as one line in `.sdd/problems.md` and that path stops; the orchestrator shows the file at session start.
-- explorer and checker write full reports to `.sdd/reports/` (gitignored) and reply with the verdict and the path; the orchestrator forwards the path and reads reports only when it acts on them, at gates and at loop caps.
 - State lives on disk: `node scripts/spec-check.mjs next [<feature>]` returns the next step; `node scripts/spec-check.mjs <feature> [--tests [--story USn]]` runs the checks. Tests cite `<feature>/REQ-n`.
-- Spec versions are `MAJOR.MINOR`; wording fixes change nothing and go straight in as `docs(spec):` commits. Metrics in `specs/_metrics.md`; `node scripts/session-usage.mjs [--latest n]` sums tokens and delegations from session transcripts, and `specs/_eval/replay.md` compares workflow versions on replayed tasks.
+- Spec versions are `MAJOR.MINOR`; wording fixes change nothing and go straight in as `docs(spec):` commits.
+- Metrics in `specs/_metrics.md`, tokens and active hours from `node scripts/session-usage.mjs`; `specs/_eval/replay.md` compares workflow versions.
 - Branches `feature/`, `fix/`, `chore/`, `refactor/`; commits cite `US# T### REQ-#`.
 
 ### Test tiers
@@ -89,4 +81,4 @@ Sessions start as the `orchestrator` agent. Every request gets the smallest proc
 | E2E smoke + feature | `npm run test:e2e:smoke` / `npm run test:e2e:tag -- @<feature>` | local, while iterating and in review |
 | E2E full | `npm run test:e2e` (3 workers, one `next dev` each) | local, once per feature before the final check |
 
-E2E rules: respect the e2e lock for local runs; `@quarantine` tests are excluded everywhere; tests write screenshots only to `test-results/`; `docs/screenshots/` is updated only by its own command. Never run `next build` in place.
+E2E rules: the run lock is `tests/e2e/.e2e-run.lock`, taken and released by Playwright itself; if a run is refused because it is held, never delete it (another run may be live). If a worker's setup fails intermittently (for example `next dev`'s first compile returning 500), log it in `.sdd/problems.md` and rerun with `E2E_WORKERS=1`; `@quarantine` tests are excluded everywhere; tests write screenshots only to `test-results/`; `docs/screenshots/` is updated only by its own command. Never run `next build` in place.

@@ -3,7 +3,7 @@
 One row per feature when it reaches `implemented` (the orchestrator appends it). The bug fix route adds 1 to
 "Defects after merge" when a root cause lies in an implemented feature.
 
-- **Elapsed h:** first to last commit on the feature branch (`git log`).
+- **Elapsed h:** active hours from `node scripts/session-usage.mjs --since <first commit date>` (gaps over 15 min left out); rows before 2026-12-13 used first to last commit.
 - **Tokens:** input / output from `node scripts/session-usage.mjs` over the feature's sessions (input includes cache reads); a partial count says what it covers.
 - **Verify / Review rounds:** loop rounds counted in the session.
 

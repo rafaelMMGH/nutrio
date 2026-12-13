@@ -28,7 +28,7 @@ The scope (a change, a story or a feature), the diff range or branch, the requir
 
 ## Report
 
-Write it to the given path (default `.sdd/reports/<feature>/check-<scope>-r<n>.md`), so whoever fixes it reads it directly:
+Write it to the given path (default `.sdd/reports/<feature>/checker-<scope>-r<n>.md`), so whoever fixes it reads it directly:
 
 ```
 Scope: <change | USn | feature>   Lenses: <list>

@@ -1,6 +1,6 @@
 # Bug: <short title>
 
-**Status:** open | fixed · **Branch:** fix/<name>
+**Status:** open | diagnosed | fixed · **Branch:** fix/<name>
 
 > Budget: ~40 lines.
 
