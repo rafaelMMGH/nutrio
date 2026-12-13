@@ -750,10 +750,12 @@ test("Peso dial saves today's weight, with no dialog and no goal request", async
   page.on("request", (request) => request.url().includes("/api/goals") && goalCalls.push(request.url()));
   const knob = page.locator(".nt-metrics").getByRole("slider", { name: "Peso", exact: true });
   await knob.focus();
-  await Promise.all([page.waitForResponse((r) => r.url().includes("/api/daily-logs/") && r.request().method() === "PUT" && r.status() < 400), page.keyboard.press("ArrowUp")]);
-  const shown = await knob.getAttribute("aria-valuenow");
+  const [response] = await Promise.all([page.waitForResponse((r) => r.url().includes("/api/daily-logs/") && r.request().method() === "PUT" && r.status() < 400), page.keyboard.press("ArrowUp")]);
+  const sent = response.request().postDataJSON().weight_kg as number;
+  // The save rescales the dial and the needle glides to its place (metric-dials-peso REQ-22), crossing notches: wait for it.
+  await expect(knob).toHaveAttribute("aria-valuenow", String(sent));
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  expect(Number(sql(`select weight_kg from daily_logs where date = '${TODAY}'`))).toBe(Number(shown));
+  expect(Number(sql(`select weight_kg from daily_logs where date = '${TODAY}'`))).toBe(sent);
   expect(goalCalls).toEqual([]);
   // Put the day back: a row the save created goes away, so the other tests see the same adherence data.
   sql(hadRow ? `update daily_logs set weight_kg = ${previous || "null"} where date = '${TODAY}'` : `delete from daily_logs where date = '${TODAY}'`);
