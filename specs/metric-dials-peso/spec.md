@@ -148,8 +148,8 @@ As the user, I want to see my goal and how far I am so that I know where I stand
 
 ## Progress
 
-- [ ] US1 (P1): Peso edited on the dial (REQ-1 to REQ-22)
-- [ ] US2 (P3): goal mark, line and assistant reached rule (REQ-23 to REQ-27)
+- [x] US1 (P1): Peso edited on the dial (REQ-1 to REQ-22)
+- [x] US2 (P3): goal mark, line and assistant reached rule (REQ-23 to REQ-27)
 
 ## Change log
 
