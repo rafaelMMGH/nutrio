@@ -1531,3 +1531,29 @@ test.describe("Peso goal @metric-dials-peso", () => {
     }
   });
 });
+
+/* ---------- Forced colours (US1: REQ-19) ---------- */
+
+test.describe("forced colours @metric-dials-peso", () => {
+  test.use({ forcedColors: "active" });
+
+  test("metric-dials-peso/REQ-19 in forced-colors mode -, the knob, + and the link show an outline, and - and + keep an edge", async ({ chat }) => {
+    // Forced colours drop box-shadows and translucent backgrounds, which drew both the focus ring and the buttons.
+    scenario({ weight: 71.0 });
+    await open(chat);
+    expect(await chat.evaluate(() => matchMedia("(forced-colors: active)").matches)).toBe(true);
+    for (const button of [minus(chat), plus(chat)]) {
+      const edge = await button.evaluate((node) => ({ style: getComputedStyle(node).borderTopStyle, width: parseFloat(getComputedStyle(node).borderTopWidth) }));
+      expect(edge.style).toBe("solid");
+      expect(edge.width).toBeGreaterThanOrEqual(1);
+    }
+    await card(chat).getByRole("tab", { selected: true }).focus();
+    for (const [name, target] of [["Bajar", minus(chat)], ["knob", slider(chat)], ["Subir", plus(chat)], ["link", lineLink(chat, "Sin meta")]] as const) {
+      await chat.keyboard.press("Tab");
+      await expect(target).toBeFocused();
+      const ring = await target.evaluate((node) => ({ style: getComputedStyle(node).outlineStyle, width: parseFloat(getComputedStyle(node).outlineWidth) }));
+      expect(ring.style, `${name} outline`).toBe("solid");
+      expect(ring.width, `${name} outline`).toBeGreaterThanOrEqual(2);
+    }
+  });
+});
