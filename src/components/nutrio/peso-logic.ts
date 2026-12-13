@@ -1,7 +1,7 @@
 // Pure rules of the Peso dial (specs/metric-dials-peso). No React, so the unit tests import it directly.
 // Weights are compared in integer tenths of a kilo (toTenths) so every notch is a tenth and no float noise creeps in.
 
-import { type Direction, GOAL_MAX, GOAL_MIN, toTenths } from "@/lib/weight-goal";
+import { type Direction, GOAL_MAX, GOAL_MIN, goalGap, goalReached, toTenths } from "@/lib/weight-goal";
 
 export type PesoLimits = { min: number; max: number };
 
@@ -44,6 +44,25 @@ export function restingValue({ min, max }: PesoLimits) {
 /** Where the needle sits: the weight clamped to the limits (REQ-6), or the resting value before the first weight. */
 export function needleAt(weight: number | null, limits: PesoLimits) {
   return weight === null ? restingValue(limits) : Math.max(limits.min, Math.min(limits.max, weight));
+}
+
+/**
+ * REQ-24: the line under the dial, as the parts that must not break and the link after them. Numbers drop a trailing
+ * ".0"; `weight` is the saved one.
+ */
+export function pesoLine(weight: number | null, goal: number | null, direction: Direction | null) {
+  if (goal === null) return { parts: [] as string[], link: "Sin meta" };
+  if (goalReached(weight, goal, direction)) return { parts: ["Meta alcanzada"], link: "Fijar nueva meta" };
+  const parts = [`Meta ${toTenths(goal) / 10} kg`];
+  if (weight !== null) parts.push(`faltan ${goalGap(weight, goal)} kg`);
+  return { parts, link: null };
+}
+
+/** REQ-23: the goal when it lies on the visible scale, ends included; else no mark. */
+export function goalMark(goal: number | null, { min, max }: PesoLimits) {
+  if (goal === null) return null;
+  const g = toTenths(goal);
+  return g >= toTenths(min) && g <= toTenths(max) ? goal : null;
 }
 
 /** REQ-9: a gesture that ends where it began saves nothing. With no weight yet, any move saves its end (even 50.0). */

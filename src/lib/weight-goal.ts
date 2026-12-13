@@ -55,6 +55,17 @@ export function goalDirection(goal: number | null, row: GoalRow | null, weight: 
   return row !== null && row.goal_kg === goal ? row.direction : inferDirection(goal, weight);
 }
 
+/** Reached by direction (metric-dials-peso D10), in tenths: at or below the goal to lose, at or above to gain. */
+export function goalReached(weight: number | null, goal: number | null, direction: Direction | null) {
+  if (weight === null || goal === null || direction === null) return false;
+  return direction === "lose" ? toTenths(weight) <= toTenths(goal) : toTenths(weight) >= toTenths(goal);
+}
+
+/** Kilos between a weight and the goal, computed in tenths so 71.3 - 70.1 is 1.2. */
+export function goalGap(weight: number, goal: number) {
+  return Math.abs(toTenths(weight) - toTenths(goal)) / 10;
+}
+
 /** Refusals in display order: missing, range, decimals, direction against the latest weight. */
 export function validateGoal(input: { direction: Direction | null; goal: number | string | null | undefined; weight: number | null }) {
   const refusals: GoalRefusal[] = [];
