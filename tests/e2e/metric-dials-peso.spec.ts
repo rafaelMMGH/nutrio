@@ -1,6 +1,6 @@
 import type { APIRequestContext, Locator, Page, Route } from "@playwright/test";
 import { sql } from "./database";
-import { chatUserId, clearGoalRows, createChatUser, deleteChatUser, expect, seedLogs, setGoalRow, setGoals, test } from "./assistant-helpers";
+import { ask, chatUserId, clearGoalRows, createChatUser, deleteChatUser, expect, seedLogs, setGoalRow, setGoals, test } from "./assistant-helpers";
 import { expectIssues } from "./fixtures";
 import { contrast, effectiveBackground, seedTheme, toRgb, type Theme } from "./theme-helpers";
 
@@ -1304,4 +1304,31 @@ test.describe("leaving the page @metric-dials-peso", () => {
       expect(await saveFailed(chat).count(), "no error toast").toBe(0);
     });
   });
+});
+
+/* ---------- The goal as the assistant counts it (US2: REQ-26) ---------- */
+
+/** One row per case of the card and the assistant agreeing: the logs and goal, and what "Mi peso" answers. */
+const GOAL_AGREEMENT = {
+  farFromTheGoal: { seed: () => scenarioOf([60, 80], 70, "lose"), answer: "Te faltan 10 kg para tu meta de 70 kg." },
+  gained: { seed: () => scenarioOf([81], 80, "gain"), answer: "¡Ya alcanzaste tu meta de 80 kg!" },
+  noGoal: { seed: () => scenario({ weight: 74.5 }), answer: "No has fijado meta de peso." },
+  roundsDownToTheGoal: { seed: () => scenarioOf([70.04], 70, "lose"), answer: "¡Ya alcanzaste tu meta de 70 kg!" },
+  roundsUpPastTheGoal: { seed: () => scenarioOf([70.06], 70, "lose"), answer: "Te faltan 0.1 kg para tu meta de 70 kg." }
+};
+/** `weights` in the order logged, the last one yesterday, with the goal and its history row. */
+function scenarioOf(weights: number[], goal: number, direction: "gain" | "lose") {
+  scenario({ goal, direction });
+  seedLogs(weights.map((weight_kg, index) => ({ date: daysAgo((weights.length - 1 - index) * 9 + 1), weight_kg })));
+}
+
+test.describe("assistant @metric-dials-peso", () => {
+  for (const [name, { seed, answer }] of Object.entries(GOAL_AGREEMENT)) {
+    test(`${name === "farFromTheGoal" ? "@smoke " : ""}metric-dials-peso/REQ-26 "Mi peso" answers "${answer}"`, async ({ chatContext }) => {
+      seed();
+      const { status, body } = await ask(chatContext.request, "Mi peso");
+      expect(status).toBe(200);
+      expect(body.answer).toContain(answer);
+    });
+  }
 });

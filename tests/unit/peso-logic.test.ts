@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createGesture, createHold, createWeightQueue, needleAt, pesoLimits, restingValue, savesNothing } from "@/components/nutrio/peso-logic";
+import { createGesture, createHold, createWeightQueue, goalMark, needleAt, pesoLimits, pesoLine, restingValue, savesNothing } from "@/components/nutrio/peso-logic";
 
 // mock.timers sets the clock to the end of a tick before it runs the timers, so a timer scheduled by a timer would
 // start from the wrong time on one big tick; advance in small steps instead.
@@ -369,4 +369,43 @@ test("metric-dials-peso/REQ-18 after a rejected undo, adopt takes the stored wei
   sent[2].resolve(72.5);
   await settled();
   assert.deepEqual([q.state.dial, q.state.confirmed], [74, 74]);
+});
+
+test("metric-dials-peso/REQ-24 the line states the goal and the distance, dropping a trailing .0", () => {
+  for (const [weight, goal, direction, parts] of [
+    [74.5, 70, "lose", ["Meta 70 kg", "faltan 4.5 kg"]],
+    [80.0, 70, "lose", ["Meta 70 kg", "faltan 10 kg"]],
+    [75.0, 70.5, "lose", ["Meta 70.5 kg", "faltan 4.5 kg"]],
+    [79.9, 80, "gain", ["Meta 80 kg", "faltan 0.1 kg"]],
+    [70.06, 70, "lose", ["Meta 70 kg", "faltan 0.1 kg"]],
+  ] as const) {
+    assert.deepEqual(pesoLine(weight, goal, direction), { parts, link: null }, `${direction} ${goal} with ${weight}`);
+  }
+});
+
+test("metric-dials-peso/REQ-24 a goal with no weight yet shows the goal alone", () => {
+  assert.deepEqual(pesoLine(null, 70, "lose"), { parts: ["Meta 70 kg"], link: null });
+});
+
+test("metric-dials-peso/REQ-24 a reached goal reads 'Meta alcanzada' and offers a new one", () => {
+  for (const [weight, goal, direction] of [[70.0, 70, "lose"], [68.0, 70, "lose"], [70.04, 70, "lose"], [80.0, 80, "gain"], [81.0, 80, "gain"]] as const) {
+    assert.deepEqual(pesoLine(weight, goal, direction), { parts: ["Meta alcanzada"], link: "Fijar nueva meta" }, `${direction} ${goal} with ${weight}`);
+  }
+});
+
+test("metric-dials-peso/REQ-24 with no goal the line is the 'Sin meta' link alone", () => {
+  assert.deepEqual(pesoLine(74.5, null, null), { parts: [], link: "Sin meta" });
+  assert.deepEqual(pesoLine(null, null, null), { parts: [], link: "Sin meta" });
+});
+
+test("metric-dials-peso/REQ-15 the longest line keeps both parts whole", () => {
+  assert.deepEqual(pesoLine(30.0, 149.9, "gain").parts, ["Meta 149.9 kg", "faltan 119.9 kg"]);
+});
+
+test("metric-dials-peso/REQ-23 the goal is marked inside the scale, its ends included, and nowhere else", () => {
+  const mark = (weight: number, goal: number | null) => goalMark(goal, pesoLimits(weight, goal, goal === null ? null : "lose"));
+  assert.equal(mark(74.5, 70), 70); // 65 to 79.5
+  assert.equal(mark(65, 70), 70); // at the end of 60 to 70
+  assert.equal(mark(60, 70), null); // 55 to 65
+  assert.equal(mark(74.5, null), null);
 });

@@ -3,6 +3,8 @@ import { test } from "node:test";
 import {
   formatKg,
   goalDirection,
+  goalGap,
+  goalReached,
   inferDirection,
   inheritedNote,
   isTenths,
@@ -111,4 +113,25 @@ test("metric-dials-goal/REQ-4 inheritedNote", () => {
 test("metric-dials-goal/REQ-1 formatKg shows one decimal with a period", () => {
   assert.equal(formatKg(74.45), "74.5");
   assert.equal(formatKg(72), "72.0");
+});
+
+test("metric-dials-peso/REQ-24 REQ-26 goalReached compares in tenths by direction: lose at or below, gain at or above", () => {
+  for (const [weight, want] of [[70.0, true], [68.0, true], [70.04, true], [70.06, false]] as const) {
+    assert.equal(goalReached(weight, 70, "lose"), want, `lose 70 with ${weight}`);
+  }
+  for (const [weight, want] of [[80.0, true], [81.0, true], [79.9, false]] as const) {
+    assert.equal(goalReached(weight, 80, "gain"), want, `gain 80 with ${weight}`);
+  }
+});
+
+test("metric-dials-peso/REQ-24 REQ-26 nothing is reached without a weight, a goal or a direction", () => {
+  assert.equal(goalReached(null, 70, "lose"), false);
+  assert.equal(goalReached(70, null, "lose"), false);
+  assert.equal(goalReached(70, 70, null), false);
+});
+
+test("metric-dials-peso/REQ-24 REQ-26 goalGap is the distance in tenths with no floating-point artifacts", () => {
+  for (const [weight, goal, want] of [[74.5, 70, 4.5], [80.0, 70, 10], [75.0, 70.5, 4.5], [79.9, 80, 0.1], [70.06, 70, 0.1], [71.3, 70.1, 1.2], [30.0, 149.9, 119.9]] as const) {
+    assert.equal(goalGap(weight, goal), want, `${weight} to ${goal}`);
+  }
 });

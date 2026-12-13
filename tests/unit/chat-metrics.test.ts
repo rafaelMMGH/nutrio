@@ -223,15 +223,32 @@ test("REQ-19 another user's weight records never count", () => {
   assert.match(ragAnswer(db, user, "Mi peso", TODAY).answer, /66 kg \(27 oct\)/);
 });
 
-test("REQ-19 'meta alcanzada' once the progress from the first weight reaches 100%, losing or gaining", () => {
-  assert.match(weight("Mi peso", kilos(["2026-10-01", 70], ["2026-10-27", 64.5]), 65), /\(27 oct\)\. ¡Ya alcanzaste tu meta de 65 kg!/);
-  assert.match(weight("Mi peso", kilos(["2026-10-01", 70], ["2026-10-27", 65]), 65), /¡Ya alcanzaste tu meta de 65 kg!/);
-  assert.match(weight("Mi peso", kilos(["2026-10-01", 60], ["2026-10-27", 66]), 65), /¡Ya alcanzaste tu meta de 65 kg!/);
-  assert.match(weight("Mi peso", kilos(["2026-10-01", 70], ["2026-10-27", 65.1]), 65), /Te faltan 0.1 kg para tu meta de 65 kg\./);
+/** "Mi peso" with the goal's history row, which gives its direction (none passed: inferred from the weight). */
+const towardGoal = (logs: SeedLog[], goal: number, direction: "gain" | "lose", rowGoal = goal) => {
+  const { db, user } = memDb({ logs, goals: { weight: goal } });
+  return ragAnswer(db, user, "Mi peso", TODAY, { weightGoalRow: { year: 2026, month: 10, goal_kg: rowGoal, direction } }).answer;
+};
+
+test("metric-dials-peso/REQ-26 the distance does not depend on the first weight: 60, then 80, Disminuir 70 is 10 kg to go", () => {
+  assert.match(towardGoal(kilos(["2026-10-01", 60], ["2026-10-27", 80]), 70, "lose"), /Te faltan 10 kg para tu meta de 70 kg\./);
+  assert.match(towardGoal(kilos(["2026-10-01", 65], ["2026-10-27", 66]), 65, "lose"), /Te faltan 1 kg para tu meta de 65 kg\./);
 });
 
-test("REQ-19 just short of the goal (progress 99.92%) is not 'meta alcanzada': the distance shows even when it rounds to 0 (current behavior)", () => {
-  assert.equal(weight("Mi peso", kilos(["2026-10-01", 100], ["2026-10-27", 50.04]), 50), "Tu último peso es 50 kg (27 oct). Te faltan 0 kg para tu meta de 50 kg. Esta semana bajaste 50 kg.");
+test("metric-dials-peso/REQ-26 reached by direction: Aumentar at or above, Disminuir at or below, rounded to tenths", () => {
+  assert.match(towardGoal(kilos(["2026-10-27", 81]), 80, "gain"), /¡Ya alcanzaste tu meta de 80 kg!/);
+  assert.match(towardGoal(kilos(["2026-10-27", 70.04]), 70, "lose"), /¡Ya alcanzaste tu meta de 70 kg!/);
+  assert.match(towardGoal(kilos(["2026-10-27", 70.06]), 70, "lose"), /Te faltan 0\.1 kg para tu meta de 70 kg\./);
+});
+
+test("metric-dials-peso/REQ-26 a distance that rounds to 0 is reached: never 'Te faltan 0 kg'", () => {
+  const answer = towardGoal(kilos(["2026-10-01", 100], ["2026-10-27", 50.04]), 50, "lose");
+  assert.match(answer, /¡Ya alcanzaste tu meta de 50 kg!/);
+  assert.doesNotMatch(answer, /Te faltan 0 kg/);
+});
+
+test("metric-dials-peso/REQ-26 a history row for another goal is ignored and the direction is inferred", () => {
+  // Goal 70, weight 68: inferred as Aumentar, so 2 kg to go. The stale row's Disminuir would call it reached.
+  assert.match(towardGoal(kilos(["2026-10-27", 68]), 70, "lose", 75), /Te faltan 2 kg para tu meta de 70 kg\./);
 });
 
 test("REQ-19 no goal: the 'no goal' line and the 'Fijar mi meta' button", () => {
