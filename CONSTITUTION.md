@@ -4,13 +4,13 @@ Non-negotiable principles for this project. The checker agent checks specs, plan
 
 Changing a principle requires a PR reviewed by the team. Keep this list short (5–10 principles); each needs a rule and a reason.
 
-**Version:** 1.0 · **Last amended:** 2026-10-23
+**Version:** 1.1 · **Last amended:** 2026-12-13
 
 ## Principles
 
 These are starting examples. Edit, remove, or replace them to fit your team.
 
-1. **Tests prove behavior.** No behavior change ships without a test that fails before and passes after. During development, fast unit tests (`tests/unit/`, `npm run test:unit`) are the fail-first proof for logic; once all review rounds are done, a Playwright e2e test in `tests/e2e/` must also pass for the behavior (the full e2e suite runs at the end).
+1. **Tests prove behavior.** A behavior change ships with a test that fails before and passes after. Unit tests (`tests/unit/`, `npm run test:unit`) are the default proof; a change to UI behavior also needs a passing Playwright test in `tests/e2e/` (the full e2e suite runs once per feature, at the end). When no runnable test can express the change, the commit says why and which checks ran.
    *Why:* tests are how reviewers and agents verify intent.
 
 2. **Specs are the source of truth.** Code that diverges from an approved spec is a bug in one of them; fix the spec through the spec-change route or fix the code.
@@ -37,3 +37,4 @@ These are starting examples. Edit, remove, or replace them to fit your team.
 |---|---|---|---|
 | 1.0 | 2026-10-23 | Initial principles (examples, to be agreed by the team) | PR #___ |
 | 1.0 (editorial) | 2026-12-13 | Intro names the checker agent instead of verifier-spec and reviewer (workflow v3.3); no principle changed | solo commit |
+| 1.1 | 2026-12-13 | Principle 1: unit tests are the default proof, UI behavior also needs a passing Playwright test, and a change no test can express is explained in the commit (aligns with the Inline lane; audit P2) | solo commit |
