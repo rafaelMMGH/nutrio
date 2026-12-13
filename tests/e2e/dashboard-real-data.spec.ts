@@ -658,7 +658,7 @@ const ringOf = (button: Locator) =>
   });
 
 /** A system colour as the browser resolves it (for forced colours, where the palette is not ours). */
-const systemColor = (page: Page, name: "CanvasText" | "Canvas") =>
+const systemColor = (page: Page, name: "CanvasText" | "Canvas" | "Highlight") =>
   page.evaluate((keyword) => {
     const probe = document.createElement("span");
     probe.style.color = keyword;
@@ -1283,6 +1283,15 @@ const layoutFaults = (page: Page) =>
     });
     return { faults, cardOverflow: card.scrollWidth - card.clientWidth, pageOverflow: document.documentElement.scrollWidth - innerWidth, leaves: leaves.length };
   });
+
+test("Cumplimiento del plan: the arc uses system colours in forced colours", async ({ page }) => {
+  withMeals(FOUR, { done: [0], createdAt: dayAt(0).toISOString() });
+  await open(page);
+  await page.emulateMedia({ forcedColors: "active" });
+  const stroke = (part: string) => page.locator(part).evaluate((node) => ({ color: getComputedStyle(node).stroke, opacity: getComputedStyle(node).strokeOpacity }));
+  expect(await stroke(".nt-arc-track")).toEqual({ color: await systemColor(page, "CanvasText"), opacity: "1" });
+  expect((await stroke(".nt-arc-fill")).color).toBe(await systemColor(page, "Highlight"));
+});
 
 test("Cumplimiento del plan: four-digit figures fit at 360px and at 200% zoom, light and dark", async ({ page }) => {
   // 8 meals for 365 days (the spec's bound): 2920 planned; the 180 days before today fully done is 1440; so 1472 unmarked and 8 pending.
