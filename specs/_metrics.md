@@ -4,10 +4,10 @@ One row per feature when it reaches `implemented` (the orchestrator appends it).
 "Defects after merge" when a root cause lies in an implemented feature.
 
 - **Elapsed h:** first to last commit on the feature branch (`git log`).
-- **Tokens:** pasted by the user from their usage view; blank if skipped.
+- **Tokens:** input / output from `node scripts/session-usage.mjs` over the feature's sessions (input includes cache reads); a partial count says what it covers.
 - **Verify / Review rounds:** loop rounds counted in the session.
 
 | Feature | Lane | REQs | Implemented | Elapsed h | Tokens | Verify rounds | Review rounds | Defects after merge |
 |---|---|---|---|---|---|---|---|---|
 | metric-dials-goal | full | 13 | 2026-11-23 | 1.5 | | 0 | 1 | 0 |
-| metric-dials-peso | full | 27 | 2026-12-13 | 480 | | 2 | 2 | 0 |
+| metric-dials-peso | full | 27 | 2026-12-13 | 480 | 23.4M / 108k (US2 and close only, 2026-12-13 session) | 2 | 2 | 0 |
