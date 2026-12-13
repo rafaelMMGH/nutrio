@@ -62,6 +62,7 @@ No agent or teammate performs these without the user's explicit yes:
 - E2E full suite: local
 - Open features limit: 2
 - Usage limits: tight (the plan's cap is often reached); finish the unit in progress before starting another, and use Opus only when it changes the outcome
+- Subagents: I ask for them. When the orchestrator's rules call for explorer, worker, deep-worker or checker, spawn it without waiting for another request.
 
 Sessions start as the `orchestrator` agent. Every request gets the smallest process its risk allows (ODD entry):
 
