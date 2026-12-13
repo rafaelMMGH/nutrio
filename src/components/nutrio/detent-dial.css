@@ -30,6 +30,10 @@
 .nt-dial-mark {
   fill: var(--nt-dial-white);
 }
+/* Forced colours leave SVG fills alone: white would vanish on a light canvas. */
+@media (forced-colors: active) {
+  .nt-dial-mark { fill: CanvasText; }
+}
 .nt-dial-end {
   position: absolute;
   transform: translateX(-50%);

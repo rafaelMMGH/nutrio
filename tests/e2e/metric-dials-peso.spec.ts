@@ -1556,4 +1556,19 @@ test.describe("forced colours @metric-dials-peso", () => {
       expect(ring.width, `${name} outline`).toBeGreaterThanOrEqual(2);
     }
   });
+
+  test("metric-dials-peso/REQ-27 in a light forced-colors theme the goal mark takes the text colour", async ({ chat }) => {
+    // Forced colours leave SVG fills alone, so the white mark sat on a white canvas.
+    scenario({ weight: 74.5, goal: 70, direction: "lose" });
+    await chat.emulateMedia({ forcedColors: "active", colorScheme: "light" });
+    await open(chat);
+    const colours = await card(chat).locator(".nt-dial-mark").evaluate((node) => {
+      const probe = document.body.appendChild(document.createElement("span"));
+      probe.style.color = "CanvasText";
+      const text = getComputedStyle(probe).color;
+      probe.remove();
+      return { fill: getComputedStyle(node).fill, text };
+    });
+    expect(colours.fill).toBe(colours.text);
+  });
 });
