@@ -35,9 +35,8 @@ export const PARITY_EXPECTED = {
   weekMealsGoal: 28,
   // Exercise: only Monday counts (Sunday is before the week, Tuesday has no flag, Wednesday is false).
   weekExerciseDays: 1,
-  // Weight: logged 67 (first), 66.6, 66.2 (latest); 66.6 is before Monday, so the change is 66.2 - 66.6 = -0.4 and
-  // the progress toward 63 is (67 - 66.2) / (67 - 63) = 0.2.
-  weight: { start: 67, latest: 66.2, latestDate: "2026-10-28", beforeWeek: 66.6, change: -0.4, ratio: 0.2 }
+  // Weight: logged 67 (first), 66.6, 66.2 (latest); 66.6 is before Monday, so the change is 66.2 - 66.6 = -0.4.
+  weight: { start: 67, latest: 66.2, latestDate: "2026-10-28", beforeWeek: 66.6, change: -0.4 }
 };
 
 const addDays = (key: string, days: number) => {
@@ -48,7 +47,7 @@ const addDays = (key: string, days: number) => {
 // The dashboard baseline (T066) must run on any weekday, and the dashboard reads the real date, so it cannot pin one.
 // Every log of the week sits on Monday, which is never after today; the weights before the week go earlier. Worked by
 // hand: water 6 glasses = 1.5 L of 8 glasses × 0.25 L × 7 = 14 L; meals m1, m2 (not "gone") = 2 of 4 slots × 7 = 28;
-// one exercise day; weight 66.2 vs 66.6 before Monday = -0.4, progress (67 - 66.2) / (67 - 63) = 0.2.
+// one exercise day; weight 66.2 vs 66.6 before Monday = -0.4.
 export const parityLogs = (monday: string) => ({
   logs: [
     { date: addDays(monday, -8), weight_kg: 67 },
@@ -65,6 +64,6 @@ export const parityLogs = (monday: string) => ({
     weekMeals: 2,
     weekMealsGoal: 28,
     weekExerciseDays: 1,
-    weight: { start: 67, latest: 66.2, beforeWeek: 66.6, change: -0.4, ratio: 0.2 }
+    weight: { start: 67, latest: 66.2, beforeWeek: 66.6, change: -0.4 }
   }
 });

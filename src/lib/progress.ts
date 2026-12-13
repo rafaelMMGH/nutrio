@@ -77,11 +77,10 @@ export function weekExercise(logOf: LogOf, monday: string, endDay: string) {
 }
 
 /**
- * Weight tile numbers from [date, kg] pairs: the latest weight up to `today`, the last one before Monday, the change
- * between them (0 when the latest weight is the one before Monday) and the progress from the first weight toward the goal, in
- * whichever direction the goal lies.
+ * Weight numbers from [date, kg] pairs: the first and latest weight up to `today`, the last one before Monday and the
+ * change between them (0 when the latest weight is the one before Monday).
  */
-export function weightStats(entries: Iterable<[string, number | null | undefined]>, today: string, monday: string, goal: number | null) {
+export function weightStats(entries: Iterable<[string, number | null | undefined]>, today: string, monday: string) {
   const weights = [...entries]
     .filter((entry): entry is [string, number] => entry[0] <= today && typeof entry[1] === "number")
     .sort(([a], [b]) => a.localeCompare(b));
@@ -90,6 +89,5 @@ export function weightStats(entries: Iterable<[string, number | null | undefined
   const latestDate = weights.at(-1)?.[0] ?? null;
   const beforeWeek = weights.filter(([date]) => date < monday).at(-1)?.[1] ?? null;
   const change = latest !== null && beforeWeek !== null ? latest - beforeWeek : null;
-  const ratio = latest !== null && start !== null && goal !== null ? (start === goal ? 1 : (start - latest) / (start - goal)) : 0;
-  return { start, latest, latestDate, beforeWeek, change, ratio };
+  return { start, latest, latestDate, beforeWeek, change };
 }

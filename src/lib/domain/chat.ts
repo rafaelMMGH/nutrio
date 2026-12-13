@@ -1,4 +1,5 @@
 import type { AppDb, AppUser } from "@/lib/types";
+import type { GoalRow } from "@/lib/weight-goal";
 import { type Block, type Button, type ChatAnswer, type Intent, type ReplyKind, type Rich, type Section, normalizeText, STARTERS, words } from "@/lib/assistant";
 import { consolidateCart } from "@/lib/domain/cart";
 import { isGeneric, rankDish } from "@/lib/domain/chat-dish";
@@ -124,7 +125,7 @@ export function recipeList(db: AppDb, userId: string, question: string): Built {
 }
 
 // Total over TopicId: a topic without a builder is a compile error, so no reply is ever an interim placeholder.
-const BUILDERS: Record<TopicId, (db: AppDb, userId: string, question: string, intent: Intent, today: string, user: AppUser) => Built> = {
+const BUILDERS: Record<TopicId, (db: AppDb, userId: string, question: string, intent: Intent, today: string, user: AppUser, weightGoalRow: GoalRow | null) => Built> = {
   mealTimes: (db, userId, question, intent) => mealTimes(db, userId, question, intent),
   slotOptions: (db, userId, question, intent) => slotOptions(db, userId, intent, question),
   // REQ-26: a dish found by name opens its detail; otherwise the candidates are offered, or the phrase is not found.
@@ -139,7 +140,7 @@ const BUILDERS: Record<TopicId, (db: AppDb, userId: string, question: string, in
   },
   water: (db, userId, question, intent, today) => waterAnswer(db, userId, question, intent, today),
   exercise: (db, userId, question, intent, today) => exerciseAnswer(db, userId, question, intent, today),
-  weight: (db, userId, question, intent, today) => weightAnswer(db, userId, question, intent, today),
+  weight: (db, userId, question, intent, today, _user, weightGoalRow) => weightAnswer(db, userId, question, intent, today, weightGoalRow),
   mealsDone: (db, userId, question, intent, today) => mealsDoneAnswer(db, userId, question, intent, today),
   ambiguous: metricChoice,
   goals: (db, userId, _question, intent) => goalsAnswer(db, userId, intent),
@@ -211,7 +212,7 @@ const NO_MATCH_LEADS = ["No entendí tu pregunta. Puedo ayudarte con:", "Perdón
  * (REQ-14); their builders read it from US3 on. The topics
  * are the resolver's (REQ-6): at most two are answered, the rest are offered as buttons.
  */
-export function ragAnswer(db: AppDb, user: AppUser, message: string, today: string, { trace = false }: { trace?: boolean } = {}): ChatAnswer {
+export function ragAnswer(db: AppDb, user: AppUser, message: string, today: string, { trace = false, weightGoalRow = null }: { trace?: boolean; weightGoalRow?: GoalRow | null } = {}): ChatAnswer {
   const starters = STARTERS.map(questionButton);
   const greeting = greetingOf(message);
   if (greeting) {
@@ -231,7 +232,7 @@ export function ragAnswer(db: AppDb, user: AppUser, message: string, today: stri
   // The resolver only returns topics of the table.
   const parts = intents.map((intent) => {
     const topic = intent.topic as TopicId;
-    return { topic, intent, built: BUILDERS[topic](db, user.id, message, intent, today, user) };
+    return { topic, intent, built: BUILDERS[topic](db, user.id, message, intent, today, user, weightGoalRow) };
   });
 
   // REQ-24: a clarification stands alone (a later one is omitted), and only one block holds buttons: a second block that

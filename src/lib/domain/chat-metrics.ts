@@ -4,6 +4,7 @@ import { CLAMP_LINE, clampPeriod, dateLabel, notUnderstoodLine, type Period, per
 import { type Built, noActivePlan, NO_PLAN_LINE, pickVariant, PLAN_LINK } from "@/lib/domain/chat-meals";
 import { activePlan, activeSchedule } from "@/lib/domain/plans";
 import { daysBetween, exerciseOver, type LogOf, mealsOver, mondayOf, WATER_GLASS_LITERS, WATER_GOAL_LITERS, waterGoalGlasses, waterOver, weekExercise, weekMeals, weekWater, weightStats } from "@/lib/progress";
+import { goalDirection, goalGap, goalReached, type GoalRow } from "@/lib/weight-goal";
 
 // Metric answers (spec assistant-data-scope REQ-15 to REQ-18): numbers come from `progress.ts`, the same math as the dashboard tiles (REQ-16).
 
@@ -126,7 +127,7 @@ const link = (label: string, href = "/"): Button => ({ type: "link", label, href
  * Weight (REQ-19, REQ-27): with no period, the latest record up to today, the distance to the goal, this week's change
  * and a nudge to log when the record is old; a period, its first and last weights with the change, minimum and maximum.
  */
-export function weightAnswer(db: AppDb, userId: string, question: string, intent: Intent, today: string): Built {
+export function weightAnswer(db: AppDb, userId: string, question: string, intent: Intent, today: string, weightGoalRow: GoalRow | null): Built {
   const user = db.users.find((item) => item.id === userId);
   const records = weightRecords(db, userId);
   const { period, lead } = namedPeriod(intent, today, "tu último registro");
@@ -146,7 +147,7 @@ export function weightAnswer(db: AppDb, userId: string, question: string, intent
   }
 
   const goal = user?.weight_goal_kg ?? null;
-  const stats = weightStats(records, today, mondayOf(today), goal);
+  const stats = weightStats(records, today, mondayOf(today));
   if (stats.latest === null || stats.latestDate === null) return respond([[plain("Aún no registras tu peso.")]], [link("Registrar mi peso")]);
 
   const sentences: Rich[] = [pickVariant(LATEST_WEIGHT, question)(kg(stats.latest), dateLabel(stats.latestDate, today))];
@@ -154,8 +155,8 @@ export function weightAnswer(db: AppDb, userId: string, question: string, intent
   if (goal === null) {
     sentences.push([plain("No has fijado meta de peso.")]);
     buttons.push(link("Fijar mi meta", "/settings#meta-de-peso"));
-  } else if (stats.ratio >= 1) sentences.push([plain(`¡Ya alcanzaste tu meta de ${kg(goal)}!`)]);
-  else sentences.push([plain("Te faltan "), bold(kg(Math.abs(stats.latest - goal))), plain(` para tu meta de ${kg(goal)}.`)]);
+  } else if (goalReached(stats.latest, goal, goalDirection(goal, weightGoalRow, stats.latest))) sentences.push([plain(`¡Ya alcanzaste tu meta de ${kg(goal)}!`)]);
+  else sentences.push([plain("Te faltan "), bold(kg(goalGap(stats.latest, goal))), plain(` para tu meta de ${kg(goal)}.`)]);
 
   // The week line needs a record this week (`change` alone is also set when the latest record is the one before Monday) and one before it.
   if (stats.latestDate >= mondayOf(today) && stats.change !== null) {
@@ -250,7 +251,7 @@ export function weeklyAnswer(db: AppDb, userId: string, today: string): Built {
     [plain("Agua: "), bold(liters(weekWater(logOf, monday, today, waterGoalGlasses(schedule?.water_goal_liters))))]
   ];
   if (slotIds.length) items.push([plain("Comidas: "), bold(`${weekMeals(logOf, slotIds, monday, today)} de ${slotIds.length * 7}`)]);
-  const { change, latestDate } = weightStats(weightRecords(db, userId), today, monday, null);
+  const { change, latestDate } = weightStats(weightRecords(db, userId), today, monday);
   if (latestDate !== null && latestDate >= monday && change !== null) {
     items.push(unchanged(change) ? [plain("Peso: sin cambio")] : [plain(`Peso: ${direction(change)} `), bold(kg(Math.abs(change)))]);
   }

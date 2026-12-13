@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { daysBetween, exerciseOver, mealsDoneOn, mealsOver, mondayOf, waterGoalGlasses, weekDays, weekExercise, weekMeals, weekWater, weightStats, type ProgressLog } from "@/lib/progress";
-import { PARITY_EXPECTED as expected, PARITY_LOGS, PARITY_MONDAY, PARITY_SLOTS, PARITY_SUNDAY, PARITY_TODAY, PARITY_WEIGHT_GOAL, parityLogs } from "../shared/progress-fixture";
+import { PARITY_EXPECTED as expected, PARITY_LOGS, PARITY_MONDAY, PARITY_SLOTS, PARITY_SUNDAY, PARITY_TODAY, parityLogs } from "../shared/progress-fixture";
 
 const byDate = new Map(PARITY_LOGS.map((log) => [log.date, log]));
 const getLog = (date: string): ProgressLog => {
@@ -80,34 +80,31 @@ describe("progress.ts exercise", () => {
 });
 
 describe("progress.ts weight", () => {
-  it("weightStats gives latest, last before Monday, change and goal ratio", () => {
-    const stats = weightStats(weights, PARITY_TODAY, PARITY_MONDAY, PARITY_WEIGHT_GOAL);
+  it("weightStats gives latest, last before Monday and the change", () => {
+    const stats = weightStats(weights, PARITY_TODAY, PARITY_MONDAY);
     const want = expected.weight;
     assert.equal(stats.start, want.start);
     assert.equal(stats.latest, want.latest);
     assert.equal(stats.latestDate, want.latestDate);
     assert.equal(stats.beforeWeek, want.beforeWeek);
     assert.ok(Math.abs(stats.change! - want.change) < 1e-9);
-    assert.ok(Math.abs(stats.ratio - want.ratio) < 1e-9);
   });
 
   it("ignores weights after today and has no change without a weight before Monday", () => {
-    const future = weightStats([...weights, ["2026-10-30", 60]], PARITY_TODAY, PARITY_MONDAY, PARITY_WEIGHT_GOAL);
+    const future = weightStats([...weights, ["2026-10-30", 60]], PARITY_TODAY, PARITY_MONDAY);
     assert.equal(future.latest, expected.weight.latest);
-    const first = weightStats([["2026-10-27", 70]], PARITY_TODAY, PARITY_MONDAY, null);
-    assert.deepEqual(first, { start: 70, latest: 70, latestDate: "2026-10-27", beforeWeek: null, change: null, ratio: 0 });
+    const first = weightStats([["2026-10-27", 70]], PARITY_TODAY, PARITY_MONDAY);
+    assert.deepEqual(first, { start: 70, latest: 70, latestDate: "2026-10-27", beforeWeek: null, change: null });
   });
 
-  it("has no values without weights, and ratio 1 when the first weight is the goal", () => {
-    const none = weightStats([["2026-10-27", null]], PARITY_TODAY, PARITY_MONDAY, 63);
-    assert.deepEqual(none, { start: null, latest: null, latestDate: null, beforeWeek: null, change: null, ratio: 0 });
-    assert.equal(weightStats([["2026-10-20", 63]], PARITY_TODAY, PARITY_MONDAY, 63).ratio, 1);
+  it("has no values without weights", () => {
+    const none = weightStats([["2026-10-27", null]], PARITY_TODAY, PARITY_MONDAY);
+    assert.deepEqual(none, { start: null, latest: null, latestDate: null, beforeWeek: null, change: null });
   });
 });
 
 describe("progress.ts edges", () => {
   const log = (meals_done: string[]): ProgressLog => ({ meals_done, water_glasses: 0 });
-  const near = (actual: number, want: number) => assert.ok(Math.abs(actual - want) < 1e-9, `${actual} is not ${want}`);
 
   it("mealsDoneOn ignores ids that are not slots and never exceeds the slots", () => {
     assert.equal(mealsDoneOn(log(["m1", "gone"]), PARITY_SLOTS), 1);
@@ -119,29 +116,23 @@ describe("progress.ts edges", () => {
   });
 
   it("weightStats treats a weight on Monday as part of the week, not the one before it", () => {
-    const stats = weightStats([["2026-10-20", 67], ["2026-10-26", 66]], PARITY_TODAY, PARITY_MONDAY, null);
+    const stats = weightStats([["2026-10-20", 67], ["2026-10-26", 66]], PARITY_TODAY, PARITY_MONDAY);
     assert.equal(stats.beforeWeek, 67);
     assert.equal(stats.change, -1);
   });
 
   it("weightStats gives change 0 when the latest weight is the one before Monday", () => {
-    const stats = weightStats([["2026-10-20", 67], ["2026-10-25", 66.6]], PARITY_TODAY, PARITY_MONDAY, null);
+    const stats = weightStats([["2026-10-20", 67], ["2026-10-25", 66.6]], PARITY_TODAY, PARITY_MONDAY);
     assert.equal(stats.latestDate, "2026-10-25");
     assert.equal(stats.beforeWeek, 66.6);
     assert.equal(stats.change, 0);
-  });
-
-  it("weightStats ratio follows a gaining goal and is not clamped", () => {
-    near(weightStats([["2026-10-20", 60], ["2026-10-27", 62]], PARITY_TODAY, PARITY_MONDAY, 66).ratio, 1 / 3);
-    near(weightStats([["2026-10-20", 67], ["2026-10-27", 68]], PARITY_TODAY, PARITY_MONDAY, 63).ratio, -0.25);
-    near(weightStats([["2026-10-20", 67], ["2026-10-27", 62]], PARITY_TODAY, PARITY_MONDAY, 63).ratio, 1.25);
   });
 });
 
 describe("progress.ts dashboard baseline (T066 fixture, relative to a Monday)", () => {
   // The e2e dashboard test seeds this same fixture on the real Monday of the current week; the numbers do not depend on the weekday.
   const monday = "2026-10-26";
-  const { logs, slots, waterGlasses, weightGoal, expected: want } = parityLogs(monday);
+  const { logs, slots, waterGlasses, expected: want } = parityLogs(monday);
   const logOf = new Map(logs.map((log) => [log.date, log]));
   const getBaseLog = (date: string): ProgressLog => {
     const log = logOf.get(date);
@@ -159,18 +150,17 @@ describe("progress.ts dashboard baseline (T066 fixture, relative to a Monday)", 
     assert.equal(slots.length * 7, want.weekMealsGoal);
   });
 
-  it("weightStats on Monday gives latest, change and ratio", () => {
-    const stats = weightStats(entries, monday, monday, weightGoal);
+  it("weightStats on Monday gives latest and change", () => {
+    const stats = weightStats(entries, monday, monday);
     assert.equal(stats.start, want.weight.start);
     assert.equal(stats.latest, want.weight.latest);
     assert.equal(stats.latestDate, monday);
     assert.equal(stats.beforeWeek, want.weight.beforeWeek);
     assert.ok(Math.abs(stats.change! - want.weight.change) < 1e-9);
-    assert.ok(Math.abs(stats.ratio - want.weight.ratio) < 1e-9);
   });
 
   it("change is 0 when the latest weight is the one before Monday", () => {
-    const stats = weightStats(entries.slice(0, -1), monday, monday, weightGoal);
+    const stats = weightStats(entries.slice(0, -1), monday, monday);
     assert.equal(stats.latest, want.weight.beforeWeek);
     assert.equal(stats.change, 0);
   });
