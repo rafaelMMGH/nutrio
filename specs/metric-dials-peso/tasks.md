@@ -193,7 +193,7 @@ Plan "US2: the goal on the Peso card". Commits cite `US2 T### REQ-n`.
 - [x] T029 [US2] Story checks, cites REQ-23, REQ-24, REQ-25, REQ-26, REQ-27 (no files)
   - `npm run test:e2e:tag -- @metric-dials-peso`; `npm run test:e2e:smoke`; `npm run check`; `node scripts/spec-check.mjs metric-dials-peso --tests --story US2` (REQ-23 to REQ-27 each cited by a test). Screenshots of the Peso card with a goal (mark and line) at the five sizes, 390×844, 360×800, dark and greyscale into `test-results/` for the final gate.
   - **Done** all green.
-- [ ] T030 [US2] Full e2e suite once, after every review round of US2, cites REQ-1, REQ-27 (no files)
+- [x] T030 [US2] Full e2e suite once, after every review round of US2, cites REQ-1, REQ-27 (no files)
   - `npm run test:e2e` (3 workers; respect the e2e lock; never `next build` in place), the feature's one full run (constitution 1).
   - **Done** only T001's known failures remain (decisions.md "Accepted with known issues"); no `next dev` left on :3200+, no `*-e2e` database left.
 

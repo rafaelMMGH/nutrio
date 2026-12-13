@@ -1,7 +1,7 @@
 # Spec: Metric dials, Peso
 
 **Lane:** full
-**Status:** planned (Gate 1 approved 2026-11-23; Gate 2 approved by the user 2026-11-23: plan and 21 US1 tasks; spec v1.2)
+**Status:** implemented (2026-12-13; Gate 1 and Gate 2 approved 2026-11-23; spec v1.2)
 **Version:** 1.2 · **Branch:** feature/metric-dials-peso · **Owner:** Rafael Martinez
 
 > Budget: ~150 lines. Third of three features split from `specs/metric-dials/spec.md` (US3 and US4 there; US1 and US2 are built, the latter as `metric-dials-goal`). UI copy is quoted in Spanish (Mexico). W = the latest saved weight, G = the active goal. "The modal" is today's weight dialog. `metric-dials` REQ-n means a requirement of that spec; old-to-new ids are in decisions.md.
