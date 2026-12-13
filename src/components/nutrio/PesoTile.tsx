@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent } from "react";
+import Link from "next/link";
+import { Fragment, useEffect, useId, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent } from "react";
 import { toast } from "sonner";
 import { formatKg, goalDirection, type GoalRow } from "@/lib/weight-goal";
 import DetentDial from "./DetentDial";
 import { showEndLabels } from "./dial-logic";
-import { createGesture, createHold, createWeightQueue, pesoLimits, restingValue } from "./peso-logic";
+import { createGesture, createHold, createWeightQueue, goalMark, pesoLimits, pesoLine, restingValue } from "./peso-logic";
 import { useDialSize } from "./useDialSize";
 import { WeightToast } from "./WeightToast";
 
@@ -146,7 +147,10 @@ export function PesoTile({ weight, goal, row, today, save, restore }: Props) {
 
   // REQ-5: the limits follow the saved weight, never a turn. A pointer drag has not reached the gesture yet, so it has its own flag.
   const dragging = useRef(false);
-  const { min: wantedMin, max: wantedMax } = pesoLimits(weight, goal, goalDirection(goal, row, weight));
+  const direction = goalDirection(goal, row, weight);
+  const { min: wantedMin, max: wantedMax } = pesoLimits(weight, goal, direction);
+  // REQ-24: the line follows the saved weight, never the turning one.
+  const { parts, link } = pesoLine(weight, goal, direction);
   const [limits, setLimits] = useState({ min: wantedMin, max: wantedMax });
   useEffect(() => {
     if (!gesture.active && !dragging.current) setLimits((now) => (now.min === wantedMin && now.max === wantedMax ? now : { min: wantedMin, max: wantedMax }));
@@ -202,6 +206,7 @@ export function PesoTile({ weight, goal, row, today, save, restore }: Props) {
         readout={shown === null ? "—" : formatKg(shown)}
         valueText={shown === null ? "Sin registro de peso" : `${formatKg(shown)} kg`}
         endLabels={size !== null && showEndLabels(size, endLength)}
+        mark={goalMark(goal, limits)}
         onValueChange={(kg, source) => {
           setShown(kg);
           if (source === "step") gesture.step(kg);
@@ -219,8 +224,21 @@ export function PesoTile({ weight, goal, row, today, save, restore }: Props) {
       <span id={labelId} className="sr-only">Peso</span>
       <span role="status" className="sr-only">{announcement}</span>
       <span className="nt-gauge-label" aria-hidden="true">Peso (kg)</span>
-      {/* Reserved so US2's goal line adds no height. */}
-      <span className="nt-dial-line" aria-hidden="true" />
+      {/* REQ-24, REQ-27: the goal in words; each part breaks only at the separator. */}
+      <span className="nt-dial-line">
+        {parts.map((part, index) => (
+          <Fragment key={part}>
+            {index ? " · " : null}
+            <span className="nt-peso-part">{part}</span>
+          </Fragment>
+        ))}
+        {link ? (
+          <>
+            {parts.length ? " · " : null}
+            <Link className="nt-peso-part" href="/settings#meta-de-peso">{link}</Link>
+          </>
+        ) : null}
+      </span>
     </div>
   );
 }

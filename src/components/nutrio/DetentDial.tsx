@@ -118,6 +118,8 @@ export interface DetentDialProps {
   readoutPlacement?: "inside" | "above";
   /** Show the numbers at both ends of the ring (dial-logic `showEndLabels`). */
   endLabels?: boolean;
+  /** A value marked outside the ring (Peso's goal), within [min, max]; null or left out draws none. */
+  mark?: number | null;
   /** Formats the end labels. */
   formatEnd?: (value: number) => string;
   /** Slider mode only: called each time the dial crosses into a new notch by user input ("step": keys and wheel). */
@@ -142,6 +144,7 @@ export default function DetentDial({
   readOnly = false,
   readoutPlacement = "inside",
   endLabels = false,
+  mark = null,
   formatEnd = (v) => String(v),
   onValueChange,
   onRelease,
@@ -489,6 +492,13 @@ export default function DetentDial({
       line.setAttribute("y1", String(a.y));
     }
   });
+  // A filled triangle, unlike the stroked ticks (REQ-27): tip on the ring, base 6 units outside it.
+  const markPath = () => {
+    if (mark === null || range === 0) return null;
+    const angle = START_ANGLE + ((mark - min) / range) * SWEEP;
+    const [tip, a, b] = [polar(center, center, outer, angle), polar(center, center, outer + 6, angle - 4), polar(center, center, outer + 6, angle + 4)];
+    return <path className="nt-dial-mark" d={`M${tip.x} ${tip.y}L${a.x} ${a.y}L${b.x} ${b.y}Z`} />;
+  };
   const minLabel = polar(center, center, outer + 2, START_ANGLE - 12);
   const maxLabel = polar(center, center, outer + 2, START_ANGLE + SWEEP + 12);
 
@@ -544,6 +554,7 @@ export default function DetentDial({
               />
             );
           })}
+          {markPath()}
         </svg>
 
         {endLabels ? (

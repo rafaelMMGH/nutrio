@@ -227,7 +227,7 @@ html.dark:not(:has([data-theme-lock])) .nt-plate-dish { background: radial-gradi
   font: inherit;
   min-width: 0;
 }
-.nt .nt-metrics :is(button, [role="slider"]):focus-visible { box-shadow: 0 0 0 3px color-mix(in srgb, #ffffff 70%, transparent); }
+.nt .nt-metrics :is(a, button, [role="slider"]):focus-visible { box-shadow: 0 0 0 3px color-mix(in srgb, #ffffff 70%, transparent); }
 /* Dial tiles (specs/metric-dials): the tile is the container, so the dial's size can follow its width (cqi). Default: 938 to 1279 wide, a single
    column; 64px is the room Peso's - / + will take beside its dial (US3). Wide and compact tiers below set the rest. The readout font is
    inKnobFont of dial-logic: min(0.22, 0.8 * 0.64 / 0.42 / n) of the dial, n = characters of the dial's longest number, never below F_MIN (10px). */
@@ -249,6 +249,8 @@ html.dark:not(:has([data-theme-lock])) .nt-plate-dish { background: radial-gradi
 .nt-peso-tile { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
 .nt-peso-tile > .nt-peso-dial { grid-area: 1 / 2; }
 .nt-peso-tile > :is(.nt-gauge-label, .nt-dial-line) { grid-column: 1 / -1; }
+.nt-peso-part { white-space: nowrap; }
+.nt-dial-line a { color: var(--nt-dial-white); text-decoration: underline; text-underline-offset: 2px; border-radius: 4px; }
 .nt-peso-step {
   display: grid;
   place-items: center;

@@ -27,6 +27,9 @@
 .nt-dial-tick.is-lit {
   stroke: var(--nt-dial-accent, var(--nt-dial-white));
 }
+.nt-dial-mark {
+  fill: var(--nt-dial-white);
+}
 .nt-dial-end {
   position: absolute;
   transform: translateX(-50%);
