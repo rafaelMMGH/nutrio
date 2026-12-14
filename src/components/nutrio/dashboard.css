@@ -300,8 +300,12 @@ html.dark:not(:has([data-theme-lock])) .nt-plate-dish { background: radial-gradi
 .nt-since { font-size: 13px; color: var(--nt-on-accent-sub); white-space: nowrap; }
 .nt-arc { position: relative; flex: 1; display: flex; min-height: 96px; }
 .nt-arc svg { flex: 1; min-height: 0; width: 100%; overflow: visible; }
-.nt-arc-track { stroke: var(--nt-on-accent-sub); stroke-opacity: 0.45; stroke-width: 1; }
+.nt-arc-track { stroke: var(--nt-on-accent-sub); stroke-opacity: 0.7; stroke-width: 1; }
 .nt-arc-fill { stroke: var(--nt-sky-deep); stroke-width: 3; stroke-linecap: round; }
+@media (forced-colors: active) {
+  .nt-arc-track { stroke: CanvasText; stroke-opacity: 1; }
+  .nt-arc-fill { stroke: Highlight; }
+}
 .nt-arc-total { position: absolute; left: 50%; bottom: 0; translate: -50% 0; display: grid; justify-items: center; margin: 0; max-width: 60%; }
 .nt-arc-total b { font-size: 30px; font-weight: 400; line-height: 1; color: var(--nt-on-accent); }
 .nt-arc-total span { font-size: 12px; color: var(--nt-on-accent-sub); }
