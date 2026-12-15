@@ -1,8 +1,8 @@
 # Spec: Metric dials, Peso
 
 **Lane:** full
-**Status:** implemented (2026-12-13; Gate 1 and Gate 2 approved 2026-11-23; spec v1.2)
-**Version:** 1.2 · **Branch:** feature/metric-dials-peso · **Owner:** Rafael Martinez
+**Status:** implemented (2026-12-13; Gate 1 and Gate 2 approved 2026-11-23; spec v1.3)
+**Version:** 1.3 · **Branch:** feature/metric-dials-peso · **Owner:** Rafael Martinez
 
 > Budget: ~150 lines. Third of three features split from `specs/metric-dials/spec.md` (US3 and US4 there; US1 and US2 are built, the latter as `metric-dials-goal`). UI copy is quoted in Spanish (Mexico). W = the latest saved weight, G = the active goal. "The modal" is today's weight dialog. `metric-dials` REQ-n means a requirement of that spec; old-to-new ids are in decisions.md.
 
@@ -97,8 +97,8 @@ As the user, I want to see my goal and how far I am so that I know where I stand
   - Goal and no weight yet: "Meta 70 kg", with no "faltan" (D12).
   - Reached (at or below G for Disminuir, at or above for Aumentar): "Meta alcanzada" plus a link "Fijar nueva meta" (Disminuir 70 with W = 70.0 or 68.0; Aumentar 80 with W = 80.0 or 81.0).
   - Rounding: Disminuir 70 with a stored 70.04 reads "70.0" and "Meta alcanzada"; with a stored 70.06 it reads "70.1" and "Meta 70 kg · faltan 0.1 kg".
-  - No goal (also after "Quitar meta"): "Sin meta", which links to Configuración.
-  - Given I click "Fijar nueva meta" or "Sin meta", then Configuración opens with "Meta de peso" in view.
+  - No goal (also after "Quitar meta"): "Sin meta", which links to the profile (`/perfil`).
+  - Given I click "Fijar nueva meta" or "Sin meta", then the profile opens with "Meta de peso" in view.
 - **REQ-25:** Reaching the goal changes nothing automatically (goal, direction, history); the old % progress is not shown anywhere on the tile.
   - Given Disminuir 70 and I save 69.8, then the goal stays 70 and no row is created.
 - **REQ-26:** The assistant counts the goal as reached by direction, the same rule as REQ-24, with the weight rounded to tenths first (D10): its latest weight is at or below G for Disminuir, at or above G for Aumentar. The direction is the one of `metric-dials-goal` REQ-7 (latest history row, inferred when there is none); with no goal there is no direction and nothing is reached. This replaces the assistant's former rule (progress from the first weight ever); this feature amends `specs/assistant-data-scope/spec.md` REQ-19 (still the old rule: progress from the first weight reaches 100%, ratio >= 1, "Te faltan 0 kg", link to `/`) to this rule: reached by direction, weight rounded to tenths, direction per `metric-dials-goal` REQ-7, no "Te faltan 0 kg" sentence (D10); editing that file is a planned task of this feature (Approvals).
@@ -158,6 +158,7 @@ As the user, I want to see my goal and how far I am so that I know where I stand
 | 1.0 | 2026-11-23 | Initial spec, split from `specs/metric-dials/spec.md` US3 and US4 (27 REQs renumbered; map in decisions.md) |
 | 1.1 | 2026-11-23 | MINOR: Approvals add a migration (a column for the replaced weight, so the server verifies "Deshacer", REQ-11/REQ-14) and the hard delete of today's record on Deshacer as an authorized exception to soft delete (D16, D17); no REQ behavior changed |
 | 1.2 | 2026-11-23 | MINOR (user decisions, D18, D19): REQ-18 second example, "Deshacer" after another tab's save is rejected and the tab catches up (REQ-14, REQ-16 aligned); REQ-19 − left and + right of a centered dial on wide screens, focus order tabs, −, knob, + (REQ-15 aligned); REQ-8 and REQ-20 say `aria-disabled` |
+| 1.3 | 2026-12-15 | MINOR, authorized by the user at the `profile` Gates 1 and 2: REQ-24, "Sin meta" and "Fijar nueva meta" open the profile, where the goal is now edited (`profile` REQ-11) |
 
 ## Approvals
 

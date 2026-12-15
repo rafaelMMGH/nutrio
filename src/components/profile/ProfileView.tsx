@@ -41,7 +41,13 @@ export function ProfileView({ initial, plan }: { initial: ProfileData; plan: Act
   const [ready, setReady] = useState(false);
   const day = useToday();
   const today = ready ? day : null;
-  useEffect(() => setReady(true), []);
+  useEffect(() => {
+    setReady(true);
+    // "Fijar mi meta" opens /perfil#meta-de-peso. Next looks for the anchor while the loading screen is still up and
+    // finds nothing, so the page scrolls to it once it is there.
+    const anchor = window.location.hash.slice(1);
+    if (anchor) document.getElementById(anchor)?.scrollIntoView();
+  }, []);
 
   // A refresh (after a save, or another tab's) brings the stored profile: untouched fields follow it, edits stay.
   const known = useRef(initial);

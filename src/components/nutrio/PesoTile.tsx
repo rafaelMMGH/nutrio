@@ -235,7 +235,7 @@ export function PesoTile({ weight, goal, row, today, save, restore }: Props) {
         {link ? (
           <>
             {parts.length ? " · " : null}
-            <Link className="nt-peso-part" href="/settings#meta-de-peso">{link}</Link>
+            <Link className="nt-peso-part" href="/perfil#meta-de-peso">{link}</Link>
           </>
         ) : null}
       </span>

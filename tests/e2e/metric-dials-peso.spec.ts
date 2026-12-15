@@ -1447,12 +1447,12 @@ test.describe("Peso goal @metric-dials-peso", () => {
   });
 
   for (const size of [{ width: 1440, height: 900 }, { width: 360, height: 800 }]) {
-    test(`metric-dials-peso/REQ-24 'Sin meta' and 'Fijar nueva meta' open Configuración with 'Meta de peso' in view, ${size.width} wide`, async ({ chat }) => {
+    test(`metric-dials-peso/REQ-24 'Sin meta' and 'Fijar nueva meta' open the profile with 'Meta de peso' in view, ${size.width} wide`, async ({ chat }) => {
       for (const [data, name] of [[{ weight: 74.5 }, "Sin meta"], [{ weight: 68, goal: 70, direction: "lose" }, "Fijar nueva meta"]] as const) {
         scenario(data as Scenario);
         await open(chat, size);
         await lineLink(chat, name).click();
-        await expect(chat).toHaveURL(/\/settings#meta-de-peso$/);
+        await expect(chat).toHaveURL(/\/perfil#meta-de-peso$/);
         await expect(chat.getByRole("heading", { name: "Meta de peso" })).toBeInViewport();
         await chat.waitForLoadState("networkidle");
       }

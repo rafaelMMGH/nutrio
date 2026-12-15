@@ -105,3 +105,9 @@ test("profile/REQ-10 the goal is checked only when it changed, against the weigh
   assert.deepEqual(refusals({ weight_kg: 75, goal: { kg: 76, direction: "lose" } }), ["goal_kg: Para disminuir, tu meta debe ser menor que tu peso actual (75.0 kg)."]);
   assert.deepEqual(refusals({ goal: { kg: 40, direction: "gain" } }, null), []);
 });
+
+test("metric-dials-goal/REQ-3 a goal of 30, 150 and 70.5 is accepted; 20, 29.9, 150.1 and 70.55 are not", () => {
+  const refused = (kg: number) => validateProfile({ goal: { kg, direction: "lose" } }, { weight: null, today: "2026-12-15" }).length > 0;
+  for (const kg of [30, 150, 70.5]) assert.equal(refused(kg), false, String(kg));
+  for (const kg of [20, 29.9, 150.1, 70.55]) assert.equal(refused(kg), true, String(kg));
+});

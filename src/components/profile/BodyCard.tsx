@@ -1,6 +1,6 @@
 "use client";
 
-import { useId } from "react";
+import { useId, useRef } from "react";
 import { Ruler } from "lucide-react";
 import { draftOf, formatValue, MEASURES, parseNumber, recordLine, shortDate } from "@/lib/profile";
 import { inheritedNote, type Direction } from "@/lib/weight-goal";
@@ -15,6 +15,7 @@ const CHOICES: { value: Direction; label: string }[] = [
 // "Medidas corporales": height, weight, the weight goal (metric-dials-goal's rules) and the four measurements.
 export function BodyCard({ draft, saved, errors, today, set }: FormProps) {
   const id = useId();
+  const choices = useRef<HTMLFieldSetElement>(null);
   const stored = draftOf(saved);
   const weight = parseNumber(draft.weight_kg);
   const goal = parseNumber(draft.goal_kg);
@@ -23,6 +24,12 @@ export function BodyCard({ draft, saved, errors, today, set }: FormProps) {
   const inherited = today && !goalChanged ? inheritedNote(saved.goalRow, saved.goal?.kg ?? null, { year: Number(today.slice(0, 4)), month: Number(today.slice(5, 7)) }) : null;
   // A goal on the wrong side of the weight is fine with the other direction; an equal one is not.
   const opposite = errors.goal_kg?.startsWith("Para ") && goal !== weight ? CHOICES.find((choice) => choice.value !== draft.direction) : undefined;
+
+  /** The button goes away with its refusal, so focus moves to the choice it made. */
+  function change(direction: Direction) {
+    set({ direction });
+    choices.current?.querySelector<HTMLInputElement>(`[value="${direction}"]`)?.focus();
+  }
 
   function weightLine() {
     if (!saved.weight || !today) return null;
@@ -44,11 +51,11 @@ export function BodyCard({ draft, saved, errors, today, set }: FormProps) {
         <div className="pf-goal" id="meta-de-peso" role="group" aria-labelledby={`${id}-goal`}>
           <h3 id={`${id}-goal`}>Meta de peso</h3>
           <div className="pf-two">
-            <fieldset className="pf-choice" aria-describedby={errors.direction ? `${id}-direction` : undefined} aria-invalid={errors.direction ? true : undefined}>
+            <fieldset ref={choices} className="pf-choice" aria-describedby={errors.direction ? `${id}-direction` : undefined} aria-invalid={errors.direction ? true : undefined}>
               <legend>Objetivo</legend>
               {CHOICES.map((choice, index) => (
                 <label key={choice.value}>
-                  <input type="radio" name="direction" data-field={index === 0 ? "direction" : undefined} checked={draft.direction === choice.value} onChange={() => set({ direction: choice.value })} />
+                  <input type="radio" name="direction" value={choice.value} data-field={index === 0 ? "direction" : undefined} checked={draft.direction === choice.value} onChange={() => set({ direction: choice.value })} />
                   <span>{choice.label}</span>
                 </label>
               ))}
@@ -56,10 +63,11 @@ export function BodyCard({ draft, saved, errors, today, set }: FormProps) {
             </fieldset>
             <div className="pf-goal-value">
               <NumberField field="goal_kg" value={draft.goal_kg} fallback="" labelledBy={`${id}-goal`} start={weight === null || Number.isNaN(weight) ? undefined : weight} error={errors.goal_kg} onChange={(goal_kg) => set({ goal_kg })} line={inherited} />
-              {opposite && <button type="button" className="pf-link" onClick={() => set({ direction: opposite.value })}>Cambiar a {opposite.label}</button>}
+              {opposite && <button type="button" className="pf-link" onClick={() => change(opposite.value)}>Cambiar a {opposite.label}</button>}
             </div>
           </div>
-          {hasGoal && <button type="button" className="pf-link" onClick={() => set({ goal_kg: "", direction: null })}>Quitar meta</button>}
+          {/* aria-disabled, not hidden: removing the goal would otherwise drop focus to <body>. */}
+          <button type="button" className="pf-link" aria-disabled={!hasGoal || undefined} onClick={() => hasGoal && set({ goal_kg: "", direction: null })}>Quitar meta</button>
         </div>
 
         <div className="pf-two">

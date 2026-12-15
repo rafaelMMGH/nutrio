@@ -385,6 +385,7 @@ test.describe("Page @profile", () => {
     await expect(refusal).toBeVisible();
     await expect(field(chat, "Meta de peso")).toBeFocused();
     await chat.getByRole("button", { name: "Cambiar a Aumentar" }).click();
+    await expect(choose(chat, "Aumentar")).toBeFocused();
     await expect(refusal).toBeHidden();
     await saveAndWait(chat);
     expect(goalRows()).toEqual([{ year: 2026, month: 12, goal_kg: 84, direction: "gain" }]);

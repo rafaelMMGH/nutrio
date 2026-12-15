@@ -78,6 +78,7 @@
 .pf-goal { display: grid; gap: 10px; padding: 18px 0 8px; border-block: 1px solid var(--nt-border); scroll-margin-top: 108px; }
 .pf-goal h3 { font-size: 15px; }
 .pf-goal > .pf-link { justify-self: start; color: var(--nt-muted); }
+.pf-goal > .pf-link[aria-disabled="true"] { opacity: 0.5; text-decoration: none; }
 /* The direction group has a legend above its pills; the value beside it lines up with the pills, not with the legend. */
 .pf-goal-value { padding-top: 24px; }
 

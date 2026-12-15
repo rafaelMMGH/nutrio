@@ -45,10 +45,10 @@ Batch D, page. Commits: `T010-T012`, `T013`.
 
 Batch E, the goal moves. Commit: `T014-T017`.
 
-- [ ] T014 [US1] Update the link tests to `/perfil#meta-de-peso` so they fail, cites REQ-11 (tests/unit/chat-metrics.test.ts, tests/e2e/assistant-progress.spec.ts, tests/e2e/assistant-a11y.spec.ts, tests/e2e/metric-dials-peso.spec.ts)
-- [ ] T015 [US1] Port the goal API and form tests to the profile, keeping their ids, cites REQ-9, REQ-11 (tests/e2e/weight-goal.spec.ts, tests/unit/schemas.test.ts)
-- [ ] T016 [US1] Point the three links to the profile and delete the old form, its CSS, route and schema, cites REQ-11 (src/lib/domain/chat-metrics.ts, src/components/nutrio/PesoTile.tsx, src/app/(dashboard)/settings/page.tsx, src/components/settings, src/app/api/goals)
-- [ ] T017 [US1] Amend the three specs with a version and a change-log row each, cites REQ-11 (specs/metric-dials-goal/spec.md, specs/metric-dials-peso/spec.md, specs/assistant-data-scope/spec.md)
+- [x] T014 [US1] Update the link tests to `/perfil#meta-de-peso` so they fail, cites REQ-11 (tests/unit/chat-metrics.test.ts, tests/e2e/assistant-progress.spec.ts, tests/e2e/assistant-a11y.spec.ts, tests/e2e/metric-dials-peso.spec.ts)
+- [x] T015 [US1] Port the goal API and form tests to the profile, keeping their ids, cites REQ-9, REQ-11 (tests/e2e/weight-goal.spec.ts, tests/unit/schemas.test.ts)
+- [x] T016 [US1] Point the three links to the profile and delete the old form, its CSS, route and schema, cites REQ-11 (src/lib/domain/chat-metrics.ts, src/components/nutrio/PesoTile.tsx, src/app/(dashboard)/settings/page.tsx, src/components/settings, src/app/api/goals)
+- [x] T017 [US1] Amend the three specs with a version and a change-log row each, cites REQ-11 (specs/metric-dials-goal/spec.md, specs/metric-dials-peso/spec.md, specs/assistant-data-scope/spec.md)
 
 Batch F, leaving and privacy. Commits: `T018-T020`, `T021`.
 

@@ -18,8 +18,7 @@ export const needs = {
   settings: ["ingredients", "ingredientAliases"],
   shoppingLists: ["shoppingLists", "shoppingListItems"],
   templates: ["shoppingTemplates"],
-  trash: ["plans", "recipes", "shoppingLists", "shoppingTemplates"],
-  weightGoal: ["dailyLogs"]
+  trash: ["plans", "recipes", "shoppingLists", "shoppingTemplates"]
 } satisfies Record<string, Collection[]>;
 
 export function loadFor(user: AppUser, ...queries: (keyof typeof needs)[]) {

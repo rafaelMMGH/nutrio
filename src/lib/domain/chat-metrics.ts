@@ -154,7 +154,7 @@ export function weightAnswer(db: AppDb, userId: string, question: string, intent
   const buttons: Button[] = [];
   if (goal === null) {
     sentences.push([plain("No has fijado meta de peso.")]);
-    buttons.push(link("Fijar mi meta", "/settings#meta-de-peso"));
+    buttons.push(link("Fijar mi meta", "/perfil#meta-de-peso"));
   } else if (goalReached(stats.latest, goal, goalDirection(goal, weightGoalRow, stats.latest))) sentences.push([plain(`¡Ya alcanzaste tu meta de ${kg(goal)}!`)]);
   else sentences.push([plain("Te faltan "), bold(kg(goalGap(stats.latest, goal))), plain(` para tu meta de ${kg(goal)}.`)]);
 
@@ -215,7 +215,7 @@ export function goalsAnswer(db: AppDb, userId: string, intent: Intent): Built {
 
   if (intent.metric === "weight") {
     return weightGoal === null
-      ? { lead: [plain("No has fijado meta de peso.")], blockButtons: [link("Fijar mi meta", "/settings#meta-de-peso")] }
+      ? { lead: [plain("No has fijado meta de peso.")], blockButtons: [link("Fijar mi meta", "/perfil#meta-de-peso")] }
       : { lead: [plain("Tu meta de peso es "), bold(kg(weightGoal)), plain(".")] };
   }
   if (intent.metric === "exercise") return { lead: [plain("Tu meta de ejercicio es "), bold(days), plain(" por semana.")] };

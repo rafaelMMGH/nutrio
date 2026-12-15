@@ -743,11 +743,11 @@ test("Métricas: title without a range, four tabs, four tiles in order, no order
 });
 
 test("Peso dial saves today's weight, with no dialog and no goal request", async ({ page }) => {
-  // metric-dials-peso/REQ-1, REQ-9, REQ-10: turning the dial replaces the old modal; a weight save never calls /api/goals (metric-dials-goal/REQ-7).
+  // metric-dials-peso/REQ-1, REQ-9, REQ-10: turning the dial replaces the old modal; a weight save never saves the profile, where the goal lives (metric-dials-goal/REQ-7).
   const hadRow = count(`select count(*) from daily_logs where date = '${TODAY}'`) > 0;
   const previous = sql(`select weight_kg from daily_logs where date = '${TODAY}'`);
   const goalCalls: string[] = [];
-  page.on("request", (request) => request.url().includes("/api/goals") && goalCalls.push(request.url()));
+  page.on("request", (request) => request.url().includes("/api/profile") && goalCalls.push(request.url()));
   const knob = page.locator(".nt-metrics").getByRole("slider", { name: "Peso", exact: true });
   await knob.focus();
   const [response] = await Promise.all([page.waitForResponse((r) => r.url().includes("/api/daily-logs/") && r.request().method() === "PUT" && r.status() < 400), page.keyboard.press("ArrowUp")]);
