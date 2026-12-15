@@ -35,7 +35,7 @@ Made while writing the spec, confirmed by the user at Gate 1 (2026-12-15):
 
 "How" details moved out of the spec (formulas, schemas, components, libraries).
 
-- The migration only adds: nullable birth date, height, picture and notes for the user, and a table of measurements with one row per user and day and nullable values. It follows the storage rules (`seq` autoincrement and `ORDER BY seq`, UTC session, no jsonb). Dates are calendar dates, like `daily_logs.date`.
+- The migration only adds: the picture on the user, a separate private table for birth date, height and notes (see plan, "Private by construction"), and a table of measurements with one row per user and day and nullable values. It follows the storage rules (`seq` autoincrement and `ORDER BY seq`, UTC session, no jsonb). Dates are calendar dates, like `daily_logs.date`.
 - Measurement rows are a log, not user content: no `deleted_at` and not in the Papelera, the same exception as `metric-dials-goal` D8.
 - `toUser` feeds the session, `/api/auth/me` and the dashboard layout: the new private fields must not travel through it (REQ-16). The picture may.
 - The save is one transaction over user, goal, month row, today's weight and measurements. The weight part keeps `replaced_weight_kg` as `/api/daily-logs/[date]` writes it, or the dashboard's Deshacer breaks.
