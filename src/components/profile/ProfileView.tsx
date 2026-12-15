@@ -104,6 +104,8 @@ export function ProfileView({ initial, plan }: { initial: ProfileData; plan: Act
   }
 
   function discard() {
+    // While a save is under way its values are about to be the saved ones: discarding would turn back what it stores.
+    if (busy) return;
     const base = draftOf(saved);
     setDraft(base);
     setChecked(false);
@@ -123,7 +125,7 @@ export function ProfileView({ initial, plan }: { initial: ProfileData; plan: Act
             {count === 0 ? "Todo guardado" : count === 1 ? "1 cambio sin guardar" : `${count} cambios sin guardar`}
           </span>
           {count > 0 && (
-            <button type="button" className="pf-ghost" onClick={discard}>
+            <button type="button" className="pf-ghost" aria-disabled={busy || undefined} onClick={discard}>
               <RotateCcw size={18} aria-hidden />
               <span>Descartar</span>
             </button>

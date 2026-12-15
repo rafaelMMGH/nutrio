@@ -460,6 +460,8 @@ test.describe("Page @profile", () => {
     await save(chat).click();
     await expect(save(chat)).toHaveAttribute("aria-disabled", "true");
     await save(chat).click({ force: true });
+    await discard(chat).click({ force: true });
+    await expect(field(chat, "Cintura")).toHaveValue("92");
     await field(chat, "Brazo").fill("33");
     release();
     await expect(toastRegion(chat).getByText("Perfil guardado")).toBeVisible();

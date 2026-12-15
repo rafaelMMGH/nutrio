@@ -30,6 +30,7 @@ Made while writing the spec, confirmed by the user at Gate 1 (2026-12-15):
 - D13 A saved weight or measurement can be replaced but not emptied: emptying is ambiguous between "delete today's" and "delete all". Deleting measurement history is not offered.
 - D14 "Descartar" keeps a short "Deshacer" (D6 drops it only after saving): it protects long notes from one wrong tap and needs no server.
 - D15 The figure ignores weight: a circumference says where it changes, weight does not.
+- D16 (US1 check, 2026-12-15) Left as they are: the server takes the date the browser sends (Terms: the browser's day decides), so a direct request could date the user's own data ahead; "Salir sin guardar" after back does nothing in a tab with nothing before the profile; the logged error is the raw one, as in the other routes, after zod and `validateProfile` have run; the "first sign-in creates the account" branch was checked by hand on a throwaway database, because e2e always starts with a user.
 
 ## Constraints for the plan
 

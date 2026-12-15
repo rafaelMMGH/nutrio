@@ -8,13 +8,11 @@
 
 ## Overview
 
-> Since v2.0 the goal is edited on `/perfil` and saved with the rest of the profile (`profile` REQ-9 to REQ-14). Where the texts below say Configuración as the place before v2.0, read the requirements: they are current.
-
-Today the only place to set the weight goal is the "Meta (kg)" field inside the weight modal, with no direction and no history, and the server accepts goals from 20 to 400 kg. This feature adds a "Meta de peso" section to Configuración where the user sets a goal in kilograms (30–150, 0.1 steps) and a direction (Aumentar or Disminuir), keeps a per-month history of goals, and can remove the goal. `users.weight_goal_kg` stays the active goal that the dashboard and the assistant read. The assistant's "Fijar mi meta" opens the new section. The history table needs a database migration, which lands together with the code and runs only with the user's explicit yes.
+Before v1.0 the only place to set the weight goal was the "Meta (kg)" field inside the weight modal, with no direction and no history, and the server accepted goals from 20 to 400 kg. This feature adds "Meta de peso" (in Configuración until v2.0, on `/perfil` since, saved with the rest of the profile) where the user sets a goal in kilograms (30–150, 0.1 steps) and a direction (Aumentar or Disminuir), keeps a per-month history of goals, and can remove the goal. `users.weight_goal_kg` stays the active goal that the dashboard and the assistant read. The assistant's "Fijar mi meta" opens the new section. The history table needs a database migration, which lands together with the code and runs only with the user's explicit yes.
 
 ## Goals / Non-goals
 
-- Goal: set, replace and remove the weight goal in Configuración with a direction, validated against the latest weight, in the form and on the server.
+- Goal: set, replace and remove the weight goal in the profile with a direction, validated against the latest weight, in the form and on the server.
 - Goal: keep one history row per user and month (goal and direction), never deleted.
 - Goal: every existing reader of the active goal keeps its old value and meaning.
 - Non-goal: showing past months' goals (rows are kept, not displayed).
@@ -27,8 +25,8 @@ Today the only place to set the weight goal is the "Meta (kg)" field inside the 
 
 ## User stories
 
-### US1 (P1): "Meta de peso" in Configuración
-As the user, I want to set my goal and its direction in settings so that the dial and the assistant know whether I want to gain or lose.
+### US1 (P1): "Meta de peso" in the profile
+As the user, I want to set my goal and its direction in my profile so that the dial and the assistant know whether I want to gain or lose.
 
 - **REQ-1:** The profile (`/perfil`) has a "Meta de peso" group inside "Medidas corporales" with a two-option choice "Disminuir" / "Aumentar" under the group label "Objetivo", a number field "Meta de peso" (30–150 kg, step 0.1) and the action "Quitar meta". W is the field "Peso actual" above it, empty when there is none. With no goal the choice and field are empty; with a goal they show it. "Guardar" is the page's.
   - Given W = 74.5 and no goal, then "Peso actual" reads 74.5 and the goal and choice are empty. Given no weight, then "Peso actual" is empty. Given the group, then the "Disminuir" / "Aumentar" choice is a group named "Objetivo" (read by a screen reader with the group).
@@ -80,7 +78,7 @@ As the user, I want to set my goal and its direction in settings so that the dia
 
 ## Assumptions
 
-- The "Meta de peso" form follows the existing pattern of Configuración's other sections.
+- "Meta de peso" follows the pattern of the profile's other fields.
 - The group label "Objetivo" over the Aumentar / Disminuir choice (REQ-1) is proposed wording, to be confirmed at approval.
 - The assistant amendment of `specs/assistant-data-scope/spec.md` (v1.9.2, the "Fijar mi meta" link) takes effect with this feature; its reached-rule part waits for US4 of `metric-dials`.
 
