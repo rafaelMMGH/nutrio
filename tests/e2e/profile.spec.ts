@@ -521,6 +521,15 @@ test.describe("Page @profile", () => {
   });
 });
 
+test("profile/NFR Accessibility in forced colours the chosen option and the focused field still show @profile", async ({ chat }) => {
+  await chat.emulateMedia({ forcedColors: "active" });
+  await openProfile(chat);
+  const look = (name: string) => chat.getByRole("radio", { name }).evaluate((node) => getComputedStyle(node.parentElement!).backgroundColor);
+  expect(await look("4 días")).not.toBe(await look("5 días"));
+  await field(chat, "Cintura").focus();
+  expect(await field(chat, "Cintura").evaluate((node) => getComputedStyle(node.closest(".pf-number-box")!).outlineStyle)).toBe("solid");
+});
+
 /* ---------- Leaving with unsaved changes ---------- */
 
 test.describe("Leaving @profile", () => {
