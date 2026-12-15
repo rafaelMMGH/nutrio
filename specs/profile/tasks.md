@@ -85,4 +85,4 @@ Batch I, Medirme. Commit: `T028-T032`.
 
 ## Phase 5: Close
 
-- [ ] T033 [US3] Full e2e once, `spec-check profile --tests`, `ui-review` of the screenshots, then the checker over the whole feature, cites REQ-21, REQ-22, REQ-23 (no file)
+- [x] T033 [US3] Full e2e once, `spec-check profile --tests`, `ui-review` of the screenshots, then the checker over the whole feature, cites REQ-21, REQ-22, REQ-23 (no file)

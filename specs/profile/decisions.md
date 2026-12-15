@@ -31,6 +31,7 @@ Made while writing the spec, confirmed by the user at Gate 1 (2026-12-15):
 - D14 "Descartar" keeps a short "Deshacer" (D6 drops it only after saving): it protects long notes from one wrong tap and needs no server.
 - D15 The figure ignores weight: a circumference says where it changes, weight does not.
 - D16 (US1 check, 2026-12-15) Left as they are: the server takes the date the browser sends (Terms: the browser's day decides), so a direct request could date the user's own data ahead; "Salir sin guardar" after back does nothing in a tab with nothing before the profile; the logged error is the raw one, as in the other routes, after zod and `validateProfile` have run; the "first sign-in creates the account" branch was checked by hand on a throwaway database, because e2e always starts with a user.
+- D17 (final check, 2026-12-15) Left as they are: from an empty value, the first arrow on the tape or the ruler gives the start value plus one step (+ gives the start value); no test covers a cancelled touch or a value typed while the tape coasts; the tape's ink colours are literals, as its yellow band is the same in both themes. None blocks a requirement.
 
 ## Constraints for the plan
 
