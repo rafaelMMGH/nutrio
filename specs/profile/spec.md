@@ -123,9 +123,9 @@ As the user, I want to enter my measurements one by one with a tape so that I ca
 
 ## Progress
 
-- [ ] US1 (P1): the Perfil page (REQ-1 to REQ-17)
-- [ ] US2 (P2): figure, dials and ruler (REQ-18 to REQ-20)
-- [ ] US3 (P3): Medirme (REQ-21 to REQ-23)
+- [x] US1 (P1): the Perfil page (REQ-1 to REQ-17)
+- [x] US2 (P2): figure, dials and ruler (REQ-18 to REQ-20)
+- [x] US3 (P3): Medirme (REQ-21 to REQ-23)
 
 ## Change log
 

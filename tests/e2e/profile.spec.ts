@@ -978,6 +978,33 @@ test.describe("Medirme @profile", () => {
     await expect(field(chat, "Correo")).toBeFocused();
   });
 
+  for (const way of ["Escape", "back"] as const) {
+    test(`profile/REQ-7 REQ-21 a number left half typed is settled when ${way} closes the mode`, async ({ chat }) => {
+      seedMeasurements(all);
+      await openProfile(chat);
+      for (const [typed, left] of [["", "92"], ["92,5", "92.5"]]) {
+        await chat.getByRole("button", { name: "Cintura", exact: true }).click();
+        await field(chat, "Cintura").fill(typed);
+        if (way === "Escape") await chat.keyboard.press("Escape");
+        else await chat.goBack();
+        await expect(mode(chat)).toBeHidden();
+        await expect(field(chat, "Cintura")).toHaveValue(left);
+      }
+    });
+  }
+
+  test("profile/REQ-7 REQ-22 a number left empty goes back to its saved value when a refusal moves to another", async ({ chat }) => {
+    seedMeasurements(all);
+    await openProfile(chat);
+    await chat.getByRole("button", { name: "Pecho", exact: true }).click();
+    await field(chat, "Pecho").fill("300");
+    await list(chat).nth(4).click();
+    await field(chat, "Cintura").fill("");
+    await field(chat, "Cintura").press("Enter");
+    await expect(heading(chat)).toHaveText("Pecho");
+    await expect(list(chat).nth(4)).toHaveText("Cintura92 cm");
+  });
+
   test("profile/REQ-22 the list has the seven values, and next and previous go round them with their help, line and area", async ({ chat }) => {
     seedMeasurements([{ date: "2026-10-01", waist: 95 }, { date: "2026-11-10", chest: 104, waist: 92, arm: 33 }]);
     seedLogs([{ date: "2026-12-12", weight_kg: 82 }]);

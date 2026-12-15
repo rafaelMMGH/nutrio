@@ -76,6 +76,11 @@ export function ProfileView({ initial, plan }: { initial: ProfileData; plan: Act
     opener.current = { focus: document.activeElement as HTMLElement | null, scroll: window.scrollY };
     setMeasuring(key);
   }
+  /** Leaves the field first: one removed while focused never blurs, and would stay half typed (REQ-7). */
+  function show(key: ValueKey | null) {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    setMeasuring(key);
+  }
   const open = measuring !== null;
   useLayoutEffect(() => {
     if (open) return;
@@ -89,12 +94,12 @@ export function ProfileView({ initial, plan }: { initial: ProfileData; plan: Act
     if (!open) return;
     const onKeyDown = (event: KeyboardEvent) => {
       // Not while the focus is in something else that closes with Escape (a dialog, the assistant).
-      if (event.key === "Escape" && !event.defaultPrevented && (event.target === document.body || form.current?.contains(event.target as Node))) setMeasuring(null);
+      if (event.key === "Escape" && !event.defaultPrevented && (event.target === document.body || form.current?.contains(event.target as Node))) show(null);
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [open]);
-  useLeaveGuard(count > 0, { open, close: () => setMeasuring(null) });
+  useLeaveGuard(count > 0, { open, close: () => show(null) });
   // The undo belongs to this page: it goes with it.
   useEffect(() => () => void toast.dismiss(DISCARDED), []);
   const set = (values: Partial<Draft>) => setDraft((current) => ({ ...current, ...values }));
@@ -111,7 +116,7 @@ export function ProfileView({ initial, plan }: { initial: ProfileData; plan: Act
       const value = field === "direction" ? "goal_kg" : VALUES.find((key) => key === field);
       flushSync(() => {
         setChecked(true);
-        if (measuring) setMeasuring(value ?? null);
+        if (measuring) show(value ?? null);
       });
       const fields = [...(form.current?.querySelectorAll<HTMLElement>(`[data-field="${field}"]`) ?? [])];
       fields.find((node) => node.getClientRects().length > 0)?.focus();
@@ -170,7 +175,7 @@ export function ProfileView({ initial, plan }: { initial: ProfileData; plan: Act
           </button>
         </div>
       </div>
-      {measuring && <Medirme {...props} field={measuring} onField={setMeasuring} onDone={() => setMeasuring(null)} />}
+      {measuring && <Medirme {...props} field={measuring} onField={setMeasuring} onDone={() => show(null)} />}
       <div className="pf-grid" hidden={open}>
         <GeneralCard {...props} plan={plan} />
         <BodyCard {...props} onMeasure={measure} />
