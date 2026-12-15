@@ -26,8 +26,8 @@ Batch A, data. Commit: `T001-T003`.
 
 Batch B, rules. Commit: `T004-T005`.
 
-- [ ] T004 [US1] Failing unit tests for the rules, cites REQ-2, REQ-5, REQ-6, REQ-7, REQ-9, REQ-10, REQ-12, REQ-13 (tests/unit/profile.test.ts)
-- [ ] T005 [US1] Profile rules, cites REQ-2, REQ-5, REQ-6, REQ-7, REQ-9, REQ-10, REQ-12, REQ-13 (src/lib/profile.ts)
+- [x] T004 [US1] Failing unit tests for the rules, cites REQ-2, REQ-5, REQ-6, REQ-7, REQ-9, REQ-10, REQ-12, REQ-13 (tests/unit/profile.test.ts)
+- [x] T005 [US1] Profile rules, cites REQ-2, REQ-5, REQ-6, REQ-7, REQ-9, REQ-10, REQ-12, REQ-13 (src/lib/profile.ts)
 
 Batch C, server. Commit: `T006-T008`, then `T009` on its own.
 
