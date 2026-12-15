@@ -31,10 +31,10 @@ Batch B, rules. Commit: `T004-T005`.
 
 Batch C, server. Commit: `T006-T008`, then `T009` on its own.
 
-- [ ] T006 [US1] Failing tests: body schema, fail hook, and the API group (records, all-or-nothing, other users, privacy, login), cites REQ-6, REQ-8, REQ-9, REQ-10, REQ-12, REQ-13, REQ-16, REQ-17 (tests/unit/schemas.test.ts, tests/unit/test-hooks.test.ts, tests/e2e/profile.spec.ts)
-- [ ] T007 [US1] Extract the weight write unchanged and run `metric-dials-peso` e2e, cites REQ-8 (src/lib/server/day-weight.ts, src/app/api/daily-logs/[date]/route.ts)
-- [ ] T008 [US1] `readProfile`, `profileSchema`, the fail hook and the route, cites REQ-6, REQ-8, REQ-9, REQ-10, REQ-12, REQ-13, REQ-16 (src/lib/server/profile.ts, src/app/api/profile/route.ts, src/lib/validation/schemas.ts, src/lib/server/test-hooks.ts)
-- [ ] T009 [US1] Login writes name and email only when it creates the account, cites REQ-17 (src/app/api/auth/login/route.ts)
+- [x] T006 [US1] Failing tests: body schema, fail hook, and the API group (records, all-or-nothing, other users, privacy, login), cites REQ-6, REQ-8, REQ-9, REQ-10, REQ-12, REQ-13, REQ-16, REQ-17 (tests/unit/schemas.test.ts, tests/unit/test-hooks.test.ts, tests/e2e/profile.spec.ts)
+- [x] T007 [US1] Extract the weight write unchanged and run `metric-dials-peso` e2e, cites REQ-8 (src/lib/server/day-weight.ts, src/app/api/daily-logs/[date]/route.ts)
+- [x] T008 [US1] `readProfile`, `profileSchema`, the fail hook and the route, cites REQ-6, REQ-8, REQ-9, REQ-10, REQ-12, REQ-13, REQ-16 (src/lib/server/profile.ts, src/app/api/profile/route.ts, src/lib/validation/schemas.ts, src/lib/server/test-hooks.ts)
+- [x] T009 [US1] Login writes name and email only when it creates the account, cites REQ-17 (src/app/api/auth/login/route.ts)
 
 Batch D, page. Commits: `T010-T012`, `T013`.
 
