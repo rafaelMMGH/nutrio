@@ -4,6 +4,8 @@ export type AppUser = {
   name: string;
   weight_goal_kg: number | null;
   activity_goal_days: number;
+  /** Key of a food icon (AVATARS in lib/profile.ts); none shows the name's initial. */
+  avatar?: string | null;
   created_at: string;
   updated_at: string;
   deleted_at: string | null;

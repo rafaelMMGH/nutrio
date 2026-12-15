@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { MAX_MESSAGE } from "@/lib/assistant";
+import { AVATARS, isRealDate, NAME_MAX, NOTES_MAX } from "@/lib/profile";
 import { GOAL_MAX, GOAL_MIN, isTenths } from "@/lib/weight-goal";
 
 export const loginSchema = z.object({
@@ -119,4 +120,30 @@ export const chatSchema = z.object({
   // Trimmed first, so the limit counts the trimmed text's UTF-16 length like the composer does (REQ-10).
   message: z.string().trim().min(1).max(MAX_MESSAGE)
   // zod strips the `scope` and `recipe_id` that old clients still send (REQ-4).
+});
+
+// PUT /api/profile (specs/profile): only what changed. Shapes and which fields can be emptied; the limits, steps and messages
+// are validateProfile's, shared with the form.
+export const profileSchema = z.object({
+  // The browser's day: it dates the weight and the measurements, and its month is the goal's.
+  today: isoDateSchema.refine(isRealDate, "Fecha invalida"),
+  changes: z
+    .object({
+      name: z.string().trim().max(NAME_MAX),
+      email: z.string().trim().max(254),
+      avatar: z.enum(Object.keys(AVATARS) as [keyof typeof AVATARS, ...(keyof typeof AVATARS)[]]).nullable(),
+      activity_goal_days: z.number().int().min(1).max(7),
+      birth_date: z.string().nullable(),
+      notes: z.string().max(NOTES_MAX).nullable(),
+      height_cm: z.number().nullable(),
+      weight_kg: z.number(),
+      goal: z.object({ kg: z.number(), direction: z.enum(["gain", "lose"]) }).strict().nullable(),
+      chest_cm: z.number(),
+      waist_cm: z.number(),
+      arm_cm: z.number(),
+      thigh_cm: z.number()
+    })
+    .partial()
+    .strict()
+    .refine((changes) => Object.keys(changes).length > 0, "Sin cambios")
 });

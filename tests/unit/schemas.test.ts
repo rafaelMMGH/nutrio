@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { MAX_MESSAGE } from "@/lib/assistant";
-import { cartItemSchema, chatSchema, dailyLogSchema, goalsSchema, weightRestoreSchema } from "@/lib/validation/schemas";
+import { cartItemSchema, chatSchema, dailyLogSchema, goalsSchema, profileSchema, weightRestoreSchema } from "@/lib/validation/schemas";
 
 // REQ-4: the request is { message }; scope and recipe_id from old clients are dropped (contract).
 test("chatSchema strips scope and recipe_id", () => {
@@ -59,4 +59,21 @@ test("metric-dials-peso/REQ-14 the restore takes 20-400 with any decimals or nul
   for (const weight of [28.0, 28.04, 20, 400, null]) assert.equal(restore(weight), true, String(weight));
   for (const weight of [19.9, 500]) assert.equal(restore(weight), false, String(weight));
   for (const today of ["23-11-2026", "", 5, null]) assert.equal(restore(71, today), false, String(today));
+});
+
+// specs/profile: the body of PUT /api/profile. Limits and messages are validateProfile's (profile.test.ts).
+const profileBody = (changes: Record<string, unknown>, today: unknown = "2026-12-15") => profileSchema.safeParse({ today, changes }).success;
+
+test("profile/REQ-13 the profile body takes only known fields, at least one, and a real date", () => {
+  assert.equal(profileBody({ name: "Rafa", waist_cm: 92.5, goal: { kg: 70, direction: "lose" } }), true);
+  for (const changes of [{}, { gender: "x" }, { user_id: "other", name: "Rafa" }, { avatar: "pizza" }, { activity_goal_days: 0 }, { activity_goal_days: 8 }, { name: "a".repeat(81) }, { notes: "a".repeat(1001) }, { goal: { kg: 70 } }, { goal: { kg: 70, direction: "up" } }, { waist_cm: "92" }]) {
+    assert.equal(profileBody(changes), false, JSON.stringify(changes).slice(0, 60));
+  }
+  assert.equal(profileBody({ notes: "a".repeat(1000) }), true);
+  for (const today of ["2026-02-30", "15/12/2026", null]) assert.equal(profileBody({ name: "Rafa" }, today), false, String(today));
+});
+
+test("profile/REQ-7 only the optional fields and the goal can be emptied", () => {
+  for (const key of ["avatar", "birth_date", "notes", "height_cm", "goal"]) assert.equal(profileBody({ [key]: null }), true, key);
+  for (const key of ["name", "email", "activity_goal_days", "weight_kg", "chest_cm", "waist_cm", "arm_cm", "thigh_cm"]) assert.equal(profileBody({ [key]: null }), false, key);
 });
