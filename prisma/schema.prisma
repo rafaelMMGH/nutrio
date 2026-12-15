@@ -18,6 +18,8 @@ model User {
   // Weekly report goals: target weight and how many days a week to exercise.
   weight_goal_kg     Float?
   activity_goal_days Int       @default(4)
+  // Key of a food icon (src/lib/profile.ts AVATARS); null shows the name's initial.
+  avatar     String?
   created_at DateTime  @db.Timestamptz(3)
   updated_at DateTime  @db.Timestamptz(3)
   deleted_at DateTime? @db.Timestamptz(3)
@@ -33,6 +35,8 @@ model User {
   auditEvents       AuditEvent[]
   dailyLogs         DailyLog[]
   weightGoalMonths  WeightGoalMonth[]
+  profile           Profile?
+  bodyMeasurements  BodyMeasurement[]
 
   @@map("users")
 }
@@ -498,4 +502,42 @@ model WeightGoalMonth {
 
   @@unique([user_id, year, month])
   @@map("weight_goal_months")
+}
+
+// Private profile data (specs/profile). Apart from User on purpose: the session loads the whole user row, which then reaches
+// the layout, /api/auth/me and the assistant, and these fields must reach only the Perfil page.
+model Profile {
+  user_id    String    @id
+  // Insertion order; every read orders by it.
+  seq        Int       @default(autoincrement())
+  birth_date DateTime? @db.Date
+  height_cm  Int?
+  notes      String?
+  created_at DateTime  @db.Timestamptz(3)
+  updated_at DateTime  @db.Timestamptz(3)
+
+  user User @relation(fields: [user_id], references: [id])
+
+  @@map("profiles")
+}
+
+// One row per user and day with the measurements saved that day (specs/profile). A log, not user content: rows are never
+// deleted, so there is no deleted_at and the Papelera does not list them. "Latest" is by date, never by seq.
+model BodyMeasurement {
+  id         String   @id
+  // Insertion order; every read orders by it.
+  seq        Int      @default(autoincrement())
+  user_id    String
+  date       DateTime @db.Date
+  chest_cm   Float?
+  waist_cm   Float?
+  arm_cm     Float?
+  thigh_cm   Float?
+  created_at DateTime @db.Timestamptz(3)
+  updated_at DateTime @db.Timestamptz(3)
+
+  user User @relation(fields: [user_id], references: [id])
+
+  @@unique([user_id, date])
+  @@map("body_measurements")
 }

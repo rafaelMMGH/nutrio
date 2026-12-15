@@ -1,7 +1,7 @@
 # Spec: Profile
 
 **Lane:** full
-**Status:** approved
+**Status:** planned
 **Version:** 1.0 · **Branch:** feature/profile · **Owner:** Rafael Martinez
 
 > Budget: ~150 lines. UI copy is quoted in Spanish (Mexico). Look and interaction reference: `docs/mockups/perfil.html`, proposals A ("Ficha", the page) and C ("Cinta", the Medirme mode). Where the mockup and this spec differ, this spec wins.

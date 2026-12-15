@@ -46,9 +46,12 @@ Made while writing the spec, confirmed by the user at Gate 1 (2026-12-15):
 
 ## Pre-approved
 
-Items from the tasks' Approvals section that the user approved at the plan gate (date).
+Items from the tasks' Approvals section that the user approved at the plan gate (2026-12-15).
 
-- none
+- The migration on the real database (T003), with a backup in `data/backups/` first.
+- The login change (T009).
+- Removing the `PUT /api/goals` route (T016).
+- Amending `metric-dials-goal`, `metric-dials-peso` and `assistant-data-scope` (T017).
 
 ## Accepted with known issues
 

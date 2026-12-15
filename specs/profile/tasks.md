@@ -18,9 +18,9 @@ Actions that need the user's yes, one line each with a reason:
 
 Batch A, data. Commit: `T001-T003`.
 
-- [ ] T001 [found] Keep the new tables out of the committed snapshot and delete their rows with the e2e user (scripts/e2e-snapshot.ts, tests/e2e/assistant-helpers.ts)
-- [ ] T002 [found] Add `avatar`, `Profile` and `BodyMeasurement` to the schema and write the migration from an offline diff (prisma/schema.prisma, prisma/migrations)
-- [ ] T003 [found] Back up, apply with `prisma migrate deploy`, regenerate the client, check that row counts are unchanged, and tell the user to restart `next dev` (no file)
+- [x] T001 [found] Keep the new tables out of the committed snapshot and delete their rows with the e2e user (scripts/e2e-snapshot.ts, tests/e2e/assistant-helpers.ts)
+- [x] T002 [found] Add `avatar`, `Profile` and `BodyMeasurement` to the schema and write the migration from an offline diff (prisma/schema.prisma, prisma/migrations)
+- [x] T003 [found] Back up, apply with `prisma migrate deploy`, regenerate the client, check that row counts are unchanged, and tell the user to restart `next dev` (no file)
 
 ## Phase 2: US1 (P1) The Perfil page
 

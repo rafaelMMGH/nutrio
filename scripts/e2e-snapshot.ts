@@ -8,7 +8,7 @@
 // - Rows keep their seq values, so the app's insertion order is reproduced exactly.
 // - Rows are exported as Postgres JSON text (json_agg) and never re-serialized by JavaScript, so the key
 //   order of json columns (macros, equivalents) is preserved.
-// - Sessions are not exported (auth.setup signs in on every run).
+// - Sessions are not exported (auth.setup signs in on every run), nor the profile's private data (specs/profile).
 // - Anonymization: the user's name and email, and person names found in uploaded PDF file names, are
 //   replaced everywhere (all tables, json columns included). The run fails if any of them survives.
 //   Add names it cannot infer with --names.
@@ -18,7 +18,8 @@ import path from "node:path";
 import pg from "pg";
 
 const OUT_DIR = path.join("tests", "e2e", "fixtures", "seed");
-const SKIP_TABLES = new Set(["_prisma_migrations", "sessions"]);
+// profiles and body_measurements hold personal data (birth date, notes, body measurements) that anonymizing names cannot hide.
+const SKIP_TABLES = new Set(["_prisma_migrations", "sessions", "profiles", "body_measurements"]);
 const DEMO_NAME = "Usuario Demo";
 const DEMO_EMAIL = "demo@example.com";
 // Words in plan PDF file names that are not person names.
