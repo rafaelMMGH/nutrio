@@ -106,6 +106,8 @@ export interface DetentDialProps {
   min: number;
   max: number;
   step: number;
+  /** PageUp/PageDown distance; a tenth of the scale when left out. */
+  page?: number;
   /** Controlled value. */
   value: number;
   /** The number shown with the dial ("78%", "≈ 1,445", "—"). */
@@ -138,6 +140,7 @@ export default function DetentDial({
   min,
   max,
   step,
+  page,
   value: valueProp,
   readout,
   valueText,
@@ -396,7 +399,7 @@ export default function DetentDial({
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    const big = pageStep(min, max, step);
+    const big = page ?? pageStep(min, max, step);
     const keySteps: Record<string, number> = {
       ArrowUp: step,
       ArrowRight: step,

@@ -18,10 +18,14 @@ type Props = {
   start?: number;
   /** id of the visible name, when it is not the field's own label. */
   labelledBy?: string;
+  /** id for the field's own label, so a dial or a ruler can share it. */
+  labelId?: string;
+  /** Highlighted with its ring on the figure. */
+  active?: boolean;
 };
 
 // A typed number with − and + that move one step, repeat while held and stop at the limits (REQ-5).
-export function NumberField({ field, value, fallback, onChange, line, error, start, labelledBy }: Props) {
+export function NumberField({ field, value, fallback, onChange, line, error, start, labelledBy, labelId, active }: Props) {
   const id = useId();
   const { label, unit, min, max, step } = LIMITS[field];
   const current = parseNumber(value);
@@ -73,8 +77,8 @@ export function NumberField({ field, value, fallback, onChange, line, error, sta
 
   const notes = [error && `${id}-error`, line && `${id}-line`].filter(Boolean).join(" ");
   return (
-    <div className="pf-number">
-      {!labelledBy && <label htmlFor={id}>{label}</label>}
+    <div className="pf-number" data-on={active ? "" : undefined}>
+      {!labelledBy && <label id={labelId} htmlFor={id}>{label}</label>}
       <div className="pf-number-box">
         <button {...stepProps(holds.minus, -1)}><Minus size={18} aria-hidden /></button>
         <input id={id} data-field={field} type="text" inputMode="decimal" autoComplete="off" aria-labelledby={labelledBy} aria-invalid={error ? true : undefined} aria-describedby={notes || undefined} value={value} onChange={(event) => onChange(event.target.value)} onKeyDown={onKeyDown} onBlur={onBlur} />

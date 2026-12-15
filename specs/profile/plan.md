@@ -82,7 +82,11 @@ Measurements are read `ORDER BY seq`; "latest" is by `date`, never by `seq`, as 
 
 ## Later stories (direction only)
 
-- **US2:** the figure's drawing code from `docs/mockups/perfil.html` becomes a module of pure geometry (unit-tested: a larger waist gives a wider waist slice) plus a canvas component. Try `DetentDial` first for the two weight dials (it already has a slider mode, a mark and reduced motion), over a 30 kg window; the ruler is new.
+- **US2:** three pieces over the same draft, none of which stores anything.
+  - **Figure:** `figure-geometry.ts` is pure (`bodyOf` picks what to draw, `slices` turns circumferences into horizontal slices) and unit-tested; `figure-canvas.ts` draws and eases it, one animation frame at a time and only while something moves; `BodyFigure.tsx` is the React shell: the canvas is an image with a text alternative, and the four labels are drawn over it with leader lines. A value that is empty or out of its limits draws the saved one, or the start value.
+  - **Weight dials:** `WeightDial.tsx` over `DetentDial` in slider mode, with the other weight as its mark. The dial shows a 30 kg window; `dialWindow` moves it when the value nears an end, never during a gesture, so the whole 30 to 150 range is reachable. `DetentDial` gets an optional `page` (ten steps, NFR Accessibility); the dashboard keeps its own.
+  - **Ruler:** `HeightRuler.tsx`, a slider over the full range. Touch changes it on a sideways move or a tap, so scrolling the page over it does not.
+  - **Layout:** the two cards stack below 1280px, because the figure needs its own column; inside the card the figure goes above the form by container width.
 - **US3:** Medirme is a full-page layer over the same draft, with its own history entry so back closes it; it must work together with the leave guard's entry. The tape is a canvas with slider semantics.
 
 ## Dependencies

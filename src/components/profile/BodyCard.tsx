@@ -1,11 +1,15 @@
 "use client";
 
-import { useId, useRef } from "react";
+import { useId, useRef, useState } from "react";
 import { Ruler } from "lucide-react";
-import { draftOf, formatValue, MEASURES, parseNumber, recordLine, shortDate } from "@/lib/profile";
+import { draftOf, formatValue, MEASURES, parseNumber, recordLine, shortDate, type Measure } from "@/lib/profile";
 import { inheritedNote, type Direction } from "@/lib/weight-goal";
+import { BodyFigure } from "./BodyFigure";
+import { bodyOf } from "./figure-geometry";
+import { HeightRuler } from "./HeightRuler";
 import { NumberField } from "./NumberField";
 import type { FormProps } from "./ProfileView";
+import { WeightDial } from "./WeightDial";
 
 const CHOICES: { value: Direction; label: string }[] = [
   { value: "lose", label: "Disminuir" },
@@ -37,51 +41,66 @@ export function BodyCard({ draft, saved, errors, today, set }: FormProps) {
     return `Registrado el ${shortDate(saved.weight.date, today)}`;
   }
 
-  return (
-    <section className="pf-card is-sky" aria-labelledby={`${id}-title`}>
-      <h2 id={`${id}-title`}>
-        <span className="nt-icon-badge" aria-hidden><Ruler /></span> Medidas corporales
-      </h2>
-      <div className="pf-panel">
-        <div className="pf-two">
-          <NumberField field="height_cm" value={draft.height_cm} fallback="" error={errors.height_cm} onChange={(height_cm) => set({ height_cm })} line={null} />
-          <NumberField field="weight_kg" value={draft.weight_kg} fallback={stored.weight_kg} error={errors.weight_kg} onChange={(weight_kg) => set({ weight_kg })} line={weightLine()} />
-        </div>
+  const { drawn, measured } = bodyOf(draft, saved);
+  // The measurement whose ring is lit: the one pointed at, else the last one focused or tapped (REQ-19).
+  const [selected, setSelected] = useState<Measure | null>(null);
+  const [pointed, setPointed] = useState<Measure | null>(null);
+  const active = pointed ?? selected;
 
-        <div className="pf-goal" id="meta-de-peso" role="group" aria-labelledby={`${id}-goal`}>
-          <h3 id={`${id}-goal`}>Meta de peso</h3>
-          <div className="pf-two">
-            <fieldset ref={choices} className="pf-choice" aria-describedby={errors.direction ? `${id}-direction` : undefined} aria-invalid={errors.direction ? true : undefined}>
-              <legend>Objetivo</legend>
-              {CHOICES.map((choice, index) => (
-                <label key={choice.value}>
-                  <input type="radio" name="direction" value={choice.value} data-field={index === 0 ? "direction" : undefined} checked={draft.direction === choice.value} onChange={() => set({ direction: choice.value })} />
-                  <span>{choice.label}</span>
-                </label>
-              ))}
-              {errors.direction && <p id={`${id}-direction`} className="pf-error">{errors.direction}</p>}
-            </fieldset>
-            <div className="pf-goal-value">
-              <NumberField field="goal_kg" value={draft.goal_kg} fallback="" labelledBy={`${id}-goal`} start={weight === null || Number.isNaN(weight) ? undefined : weight} error={errors.goal_kg} onChange={(goal_kg) => set({ goal_kg })} line={inherited} />
+  return (
+    <section className="pf-card pf-body" aria-labelledby={`${id}-title`}>
+      <div className="pf-body-in">
+        <h2 id={`${id}-title`}>
+          <span className="nt-icon-badge" aria-hidden><Ruler /></span> Medidas corporales
+        </h2>
+        <BodyFigure drawn={drawn} measured={measured} active={active} onPick={setSelected} />
+        <div className="pf-panel">
+          <div className="pf-height">
+            <NumberField field="height_cm" labelId={`${id}-height`} value={draft.height_cm} fallback="" error={errors.height_cm} onChange={(height_cm) => set({ height_cm })} />
+            <HeightRuler labelledBy={`${id}-height`} value={draft.height_cm} onChange={(height_cm) => set({ height_cm })} />
+          </div>
+
+          <div className="pf-turn">
+            <WeightDial field="weight_kg" labelledBy={`${id}-weight`} value={draft.weight_kg} other={draft.goal_kg} emptyText="Sin registro de peso" onChange={(weight_kg) => set({ weight_kg })} />
+            <NumberField field="weight_kg" labelId={`${id}-weight`} value={draft.weight_kg} fallback={stored.weight_kg} error={errors.weight_kg} onChange={(weight_kg) => set({ weight_kg })} line={weightLine()} />
+          </div>
+
+          <div className="pf-goal pf-turn" id="meta-de-peso" role="group" aria-labelledby={`${id}-goal`}>
+            <WeightDial field="goal_kg" labelledBy={`${id}-goal`} value={draft.goal_kg} other={draft.weight_kg} emptyText="Sin meta" onChange={(goal_kg) => set({ goal_kg })} />
+            <div className="pf-goal-form">
+              <h3 id={`${id}-goal`}>Meta de peso</h3>
+              <fieldset ref={choices} className="pf-choice" aria-describedby={errors.direction ? `${id}-direction` : undefined} aria-invalid={errors.direction ? true : undefined}>
+                <legend>Objetivo</legend>
+                {CHOICES.map((choice, index) => (
+                  <label key={choice.value}>
+                    <input type="radio" name="direction" value={choice.value} data-field={index === 0 ? "direction" : undefined} checked={draft.direction === choice.value} onChange={() => set({ direction: choice.value })} />
+                    <span>{choice.label}</span>
+                  </label>
+                ))}
+                {errors.direction && <p id={`${id}-direction`} className="pf-error">{errors.direction}</p>}
+              </fieldset>
+              <NumberField field="goal_kg" value={draft.goal_kg} fallback="" labelledBy={`${id}-goal`} start={weight === null || Number.isNaN(weight) ? undefined : weight} error={errors.goal_kg} onChange={(goal_kg) => set({ goal_kg })} line={inherited ?? undefined} />
               {opposite && <button type="button" className="pf-link" onClick={() => change(opposite.value)}>Cambiar a {opposite.label}</button>}
+              {/* aria-disabled, not hidden: removing the goal would otherwise drop focus to <body>. */}
+              <button type="button" className="pf-link is-quiet" aria-disabled={!hasGoal || undefined} onClick={() => hasGoal && set({ goal_kg: "", direction: null })}>Quitar meta</button>
             </div>
           </div>
-          {/* aria-disabled, not hidden: removing the goal would otherwise drop focus to <body>. */}
-          <button type="button" className="pf-link" aria-disabled={!hasGoal || undefined} onClick={() => hasGoal && set({ goal_kg: "", direction: null })}>Quitar meta</button>
-        </div>
 
-        <div className="pf-two">
-          {MEASURES.map((field) => (
-            <NumberField
-              key={field}
-              field={field}
-              value={draft[field]}
-              fallback={stored[field]}
-              error={errors[field]}
-              onChange={(value) => set({ [field]: value })}
-              line={today && recordLine(field, saved.records[field], parseNumber(draft[field]) !== parseNumber(stored[field]), today)}
-            />
-          ))}
+          <div className="pf-two">
+            {MEASURES.map((field) => (
+              <div key={field} onFocus={() => setSelected(field)} onPointerEnter={(event) => event.pointerType === "mouse" && setPointed(field)} onPointerLeave={() => setPointed(null)}>
+                <NumberField
+                  field={field}
+                  value={draft[field]}
+                  fallback={stored[field]}
+                  error={errors[field]}
+                  active={active === field}
+                  onChange={(value) => set({ [field]: value })}
+                  line={today && recordLine(field, saved.records[field], parseNumber(draft[field]) !== parseNumber(stored[field]), today)}
+                />
+              </div>
+            ))}
+          </div>
         </div>
       </div>
     </section>

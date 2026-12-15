@@ -485,6 +485,8 @@ test.describe("Page @profile", () => {
       for (const [width, height] of [[360, 740], [390, 844], [937, 900], [938, 900], [1440, 900]]) {
         await chat.setViewportSize({ width, height });
         expect(await chat.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${width}`).toBe(true);
+        const clipped = await chat.locator(".pf-number input").evaluateAll((nodes) => nodes.filter((node) => node.scrollWidth > node.clientWidth).map((node) => (node as HTMLElement).dataset.field));
+        expect(clipped, `${width}`).toEqual([]);
         if (width <= 937) {
           await chat.evaluate(() => window.scrollTo(0, 0));
           await expect(save(chat)).toBeInViewport({ ratio: 1 });
@@ -501,7 +503,7 @@ test.describe("Page @profile", () => {
     await openProfile(chat);
     await chat.getByRole("button", { name: "Cambiar imagen de perfil" }).focus();
     const names: string[] = [];
-    for (let press = 0; press < 40; press++) {
+    for (let press = 0; press < 60; press++) {
       const { name, ring } = await chat.evaluate(() => {
         const node = document.activeElement as HTMLInputElement;
         const shows = (element: Element | null) => {
@@ -694,4 +696,170 @@ test("profile/REQ-16 Privacidad lists the profile data, says what the assistant 
   const stored = page.getByRole("listitem").filter({ hasText: "fecha de nacimiento" });
   for (const data of ["estatura", "medidas", "notas", "peso", "meta"]) await expect(stored).toContainText(data);
   await expect(page.getByText("Tu fecha de nacimiento, estatura, medidas y notas solo aparecen en tu página Perfil. El asistente no las usa.")).toBeVisible();
+});
+
+/* ---------- US2: the figure, the dials and the ruler ---------- */
+
+test.describe("Figure and dials @profile", () => {
+  const figure = (page: Page) => page.getByRole("img", { name: /^Figura con tus medidas/ });
+  const tag = (page: Page, key: string) => page.locator(`.pf-tag[data-key="${key}"]`);
+  const dial = (page: Page, name: string) => page.getByRole("slider", { name, exact: true });
+  const picture = (page: Page) => page.locator(".pf-figure canvas").evaluate((node) => (node as HTMLCanvasElement).toDataURL());
+  /** Waits until two readings in a row agree: the figure eases to its shape. */
+  async function settledPicture(page: Page) {
+    let before = "";
+    await expect.poll(async () => { const now = await picture(page); const same = now === before; before = now; return same; }, { intervals: [200] }).toBe(true);
+    return before;
+  }
+  const highlighted = (page: Page) => page.locator(".pf-tag[data-on]").evaluateAll((nodes) => nodes.map((node) => (node as HTMLElement).dataset.key));
+
+  async function turn(page: Page, knob: ReturnType<typeof dial>, degrees: number) {
+    const box = (await knob.boundingBox())!;
+    const [x, y, r] = [box.x + box.width / 2, box.y + box.height / 2, box.width * 0.4];
+    await page.mouse.move(x, y - r);
+    await page.mouse.down();
+    for (let step = 1; step <= 10; step++) {
+      const angle = ((degrees * step) / 10) * (Math.PI / 180);
+      await page.mouse.move(x + r * Math.sin(angle), y - r * Math.cos(angle));
+    }
+    // Held still before letting go, so it is a placement and not a flick.
+    await page.waitForTimeout(150);
+    await page.mouse.up();
+  }
+
+  test("profile/REQ-18 REQ-19 the figure lists the measurements, and one never saved reads 'Sin medida'", async ({ chat }) => {
+    await openProfile(chat);
+    await expect(figure(chat)).toHaveAccessibleName("Figura con tus medidas: pecho sin medida, cintura sin medida, brazo sin medida, muslo sin medida");
+    for (const key of ["chest_cm", "waist_cm", "arm_cm", "thigh_cm"]) await expect(tag(chat, key)).toContainText("Sin medida");
+    await field(chat, "Pecho").fill("104");
+    await expect(tag(chat, "chest_cm")).toHaveText("Pecho104 cm");
+    await expect(figure(chat)).toHaveAccessibleName(/pecho 104 cm, cintura sin medida/);
+  });
+
+  test("profile/REQ-18 a larger waist makes the figure wider before saving, and the weight changes nothing", async ({ chat }) => {
+    seedMeasurements([{ date: "2026-11-10", chest: 104, waist: 92, arm: 33, thigh: 57 }]);
+    seedLogs([{ date: "2026-12-12", weight_kg: 82 }]);
+    await openProfile(chat);
+    const before = await settledPicture(chat);
+    await field(chat, "Peso actual").fill("95");
+    await chat.waitForTimeout(400);
+    expect(await picture(chat)).toBe(before);
+
+    const ring = () => tag(chat, "waist_cm").getAttribute("data-width").then(Number);
+    const narrow = await ring();
+    await field(chat, "Cintura").fill("110");
+    await expect.poll(ring, { timeout: 1000 }).toBeGreaterThan(narrow * 1.12);
+    expect(measurements()).toHaveLength(1);
+  });
+
+  test("profile/REQ-19 focusing or pointing at a field highlights its ring, tapping a label selects it, and dragging turns the figure", async ({ chat }) => {
+    seedMeasurements([{ date: "2026-11-10", chest: 104, waist: 92, arm: 33, thigh: 57 }]);
+    await openProfile(chat);
+    expect(await highlighted(chat)).toEqual([]);
+    await field(chat, "Muslo").focus();
+    await expect.poll(() => highlighted(chat)).toEqual(["thigh_cm"]);
+    await field(chat, "Brazo").hover();
+    await expect.poll(() => highlighted(chat)).toEqual(["arm_cm"]);
+    await chat.getByRole("heading", { name: "Perfil" }).hover();
+    await expect.poll(() => highlighted(chat)).toEqual(["thigh_cm"]);
+    const at = (await tag(chat, "waist_cm").boundingBox())!;
+    await chat.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
+    await expect.poll(() => highlighted(chat)).toEqual(["waist_cm"]);
+
+    const front = await settledPicture(chat);
+    const box = (await figure(chat).boundingBox())!;
+    const row = at.y + at.height / 2;
+    await chat.mouse.move(box.x + box.width / 2, row);
+    await chat.mouse.down();
+    await chat.mouse.move(box.x + box.width / 2 + 90, row, { steps: 6 });
+    await chat.mouse.up();
+    expect(await settledPicture(chat)).not.toBe(front);
+    await expect(state(chat)).toHaveText("Todo guardado");
+  });
+
+  test("profile/REQ-20 the weight dial, its field and the goal's mark are one value, and nothing is stored until Guardar", async ({ chat }) => {
+    seedLogs([{ date: "2026-12-12", weight_kg: 82 }]);
+    setGoals({ weight: 76 });
+    setGoalRow({ year: 2026, month: 12, goal_kg: 76, direction: "lose" });
+    await openProfile(chat);
+    const [weight, goal] = [dial(chat, "Peso actual"), dial(chat, "Meta de peso")];
+    const mark = () => chat.locator(".pf-goal .nt-dial-mark").getAttribute("d");
+    await expect(weight).toHaveAttribute("aria-valuenow", "82");
+    await expect(goal).toHaveAttribute("aria-valuenow", "76");
+    const before = await mark();
+    await weight.focus();
+    for (let press = 0; press < 6; press++) await chat.keyboard.press("ArrowDown");
+    await expect(field(chat, "Peso actual")).toHaveValue("81.4");
+    await expect(weight).toHaveAttribute("aria-valuetext", "81.4 kg");
+    expect(await mark()).not.toBe(before);
+    await expect(state(chat)).toHaveText("1 cambio sin guardar");
+    expect(weights()).toEqual(["2026-12-12|82|0|f"]);
+    await chat.keyboard.press("PageDown");
+    await expect(field(chat, "Peso actual")).toHaveValue("80.4");
+
+    // The other way round: the field turns the dial, a comma included.
+    await field(chat, "Peso actual").fill("79,5");
+    await expect(weight).toHaveAttribute("aria-valuenow", "79.5");
+  });
+
+  test("profile/REQ-20 turning a dial with the pointer moves by tenths, and its window follows to the limits", async ({ chat }) => {
+    seedLogs([{ date: "2026-12-12", weight_kg: 82 }]);
+    await openProfile(chat);
+    const weight = dial(chat, "Peso actual");
+    await turn(chat, weight, 45);
+    const turned = Number(await field(chat, "Peso actual").inputValue());
+    expect(turned).toBeGreaterThan(85);
+    expect(turned).toBeLessThan(89);
+    for (let times = 0; times < 8; times++) {
+      await turn(chat, weight, 150);
+      await chat.waitForTimeout(500);
+    }
+    await expect(field(chat, "Peso actual")).toHaveValue("150.0");
+    await expect(weight).toHaveAttribute("aria-valuemax", "150");
+  });
+
+  test("profile/REQ-20 with no weight and no goal the dials rest, say so, and are not changes", async ({ chat }) => {
+    await openProfile(chat);
+    await expect(dial(chat, "Peso actual")).toHaveAttribute("aria-valuetext", "Sin registro de peso");
+    await expect(dial(chat, "Meta de peso")).toHaveAttribute("aria-valuetext", "Sin meta");
+    await expect(dial(chat, "Estatura")).toHaveAttribute("aria-valuetext", "Sin estatura");
+    await expect(state(chat)).toHaveText("Todo guardado");
+  });
+
+  test("profile/REQ-20 the ruler sets the height by key and by dragging, in whole centimetres within its limits", async ({ chat }) => {
+    sql(`insert into profiles (user_id, height_cm, created_at, updated_at) values (${me()}, 174, now(), now())`);
+    await openProfile(chat);
+    const ruler = dial(chat, "Estatura");
+    await ruler.focus();
+    await chat.keyboard.press("ArrowRight");
+    await chat.keyboard.press("PageUp");
+    await expect(field(chat, "Estatura")).toHaveValue("185");
+    await expect(ruler).toHaveAttribute("aria-valuetext", "185 cm");
+    const box = (await ruler.boundingBox())!;
+    await chat.mouse.move(box.x + box.width / 2, box.y + 20);
+    await chat.mouse.down();
+    await expect(field(chat, "Estatura")).toHaveValue("170");
+    await chat.mouse.move(box.x - 40, box.y + 20, { steps: 8 });
+    await chat.mouse.up();
+    await expect(field(chat, "Estatura")).toHaveValue("120");
+    expect(privateRow()).toBe("|174|");
+  });
+
+  test("NFR Motion profile/REQ-18 with reduced motion the figure takes its new shape at once", async ({ chat }) => {
+    await chat.emulateMedia({ reducedMotion: "reduce" });
+    seedMeasurements([{ date: "2026-11-10", waist: 92 }]);
+    await openProfile(chat);
+    const frames = chat.evaluate(
+      () =>
+        new Promise<number>((resolve) => {
+          const label = document.querySelector<HTMLElement>('.pf-tag[data-key="waist_cm"]')!;
+          const seen = new Set([label.dataset.width]);
+          const observer = new MutationObserver(() => seen.add(label.dataset.width));
+          observer.observe(label, { attributes: true, attributeFilter: ["data-width"] });
+          setTimeout(() => resolve(seen.size), 1200);
+        })
+    );
+    await field(chat, "Cintura").fill("110");
+    expect(await frames).toBe(2);
+  });
 });

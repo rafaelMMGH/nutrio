@@ -62,7 +62,16 @@ Batch F, leaving and privacy. Commits: `T018-T020`, `T021`.
 
 ## Phase 3: US2 (P2) The figure, the dials and the ruler
 
-- US2 (P2) outline: REQ-18, REQ-19, REQ-20
+Batch G, the figure. Commit: `T023-T025`.
+
+- [x] T023 [US2] Failing unit tests for the geometry and for the dial window, cites REQ-18, REQ-20 (tests/unit/profile-figure.test.ts)
+- [x] T024 [US2] Failing e2e for the figure, the dials and the ruler, cites REQ-18, REQ-19, REQ-20 (tests/e2e/profile.spec.ts)
+- [x] T025 [US2] Geometry, canvas and figure with its labels, highlight, turning and text alternative, cites REQ-18, REQ-19 (src/components/profile/figure-geometry.ts, src/components/profile/figure-canvas.ts, src/components/profile/BodyFigure.tsx, src/components/profile/BodyCard.tsx, src/components/profile/profile.css)
+
+Batch H, the dials and the ruler. Commit: `T026-T027`.
+
+- [x] T026 [US2] Weight dials and ruler over the draft, cites REQ-20 (src/components/profile/WeightDial.tsx, src/components/profile/HeightRuler.tsx, src/components/nutrio/DetentDial.tsx, src/components/profile/BodyCard.tsx)
+- [x] T027 [US2] Story check: `spec-check profile --tests --story US2`, `@profile` and `@metric-dials-peso` e2e, frame rate while dragging, screenshots reviewed with `ui-review`, cites REQ-18, REQ-19, REQ-20 (no file)
 
 ## Phase 4: US3 (P3) Medirme
 
