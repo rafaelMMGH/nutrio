@@ -13,7 +13,17 @@ const TAP = 5;
 const LEFT: Measure[] = ["chest_cm", "waist_cm"];
 const EDGE = 10;
 
-export function createFigure(host: HTMLElement, canvas: HTMLCanvasElement, labels: Record<Measure, HTMLElement>, first: Body, onPick: (key: Measure) => void) {
+/** Where Medirme looks: the height in the middle of the view, how close, and how far to the side (the arm's). */
+type View = { at: number; zoom: number; side: number };
+const WHOLE: View = { at: 0.5, zoom: 1, side: 0 };
+const CLOSE: Record<Measure, View> = {
+  chest_cm: { at: 0.72, zoom: 1.75, side: 0 },
+  waist_cm: { at: 0.62, zoom: 1.75, side: 0 },
+  arm_cm: { at: 0.69, zoom: 2, side: 0.16 },
+  thigh_cm: { at: 0.43, zoom: 1.85, side: 0 }
+};
+
+export function createFigure(host: HTMLElement, canvas: HTMLCanvasElement, labels: Partial<Record<Measure, HTMLElement>>, first: Body, zoomed: boolean, onPick: (key: Measure) => void) {
   const context = canvas.getContext("2d");
   if (!context) return null;
   const c = context;
@@ -26,6 +36,7 @@ export function createFigure(host: HTMLElement, canvas: HTMLCanvasElement, label
   let goal = first;
   let active: Measure | null = null;
   const body = { ...first };
+  const view = { ...WHOLE };
   const glow: Record<Measure, number> = { chest_cm: 0, waist_cm: 0, arm_cm: 0, thigh_cm: 0 };
   let turnTo = FRONT;
   let yaw = motion.matches ? FRONT : FRONT - 0.9;
@@ -49,6 +60,8 @@ export function createFigure(host: HTMLElement, canvas: HTMLCanvasElement, label
     for (const key of Object.keys(body) as (keyof Body)[]) body[key] = ease(body[key], goal[key], 0.02);
     for (const key of MEASURES) glow[key] = ease(glow[key], key === active ? 1 : 0, 0.01);
     yaw = ease(yaw, turnTo, 0.001);
+    const look = zoomed && active ? CLOSE[active] : WHOLE;
+    for (const key of Object.keys(view) as (keyof View)[]) view[key] = ease(view[key], look[key], 0.001);
     draw(width, height);
     if (moving) wake();
   }
@@ -62,10 +75,11 @@ export function createFigure(host: HTMLElement, canvas: HTMLCanvasElement, label
 
     // A taller person is drawn taller, at half strength, so a short one still fills the panel.
     const person = body.height_cm;
-    const scale = (Math.min(height - 120, width * 1.9) / (0.5 * person + 100)) * person;
+    const scale = (Math.min(height - (zoomed ? 24 : 120), width * 1.9) / (0.5 * person + 100)) * person * view.zoom;
     const [cos, sin] = [Math.cos(yaw), Math.sin(yaw)];
-    // In the middle of a tall column, and never on the hint at the bottom.
-    const [x0, y0] = [width / 2, Math.min(height - 48, (height + scale) / 2 + 12)];
+    // In the middle of a tall column, and never on the hint at the bottom; zoomed, the measurement is in the middle.
+    const x0 = width / 2 - view.side * scale * cos;
+    const y0 = zoomed ? height / 2 + view.at * scale : Math.min(height - 48, (height + scale) / 2 + 12);
 
     c.save();
     c.translate(x0, y0);
@@ -118,6 +132,7 @@ export function createFigure(host: HTMLElement, canvas: HTMLCanvasElement, label
       let free = 8;
       for (const key of MEASURES.filter((item) => LEFT.includes(item) === (side === "left"))) {
         const label = labels[key];
+        if (!label) continue;
         const ring = rings.filter((item) => item.key === key).sort((a, b) => b.x - a.x)[0];
         if (!ring) continue;
         const [w, h] = [label.offsetWidth, label.offsetHeight];
@@ -170,8 +185,8 @@ export function createFigure(host: HTMLElement, canvas: HTMLCanvasElement, label
   }
   function pick(event: PointerEvent) {
     const label = MEASURES.find((key) => {
-      const box = labels[key].getBoundingClientRect();
-      return event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom;
+      const box = labels[key]?.getBoundingClientRect();
+      return box && event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom;
     });
     if (label) return onPick(label);
     const box = host.getBoundingClientRect();

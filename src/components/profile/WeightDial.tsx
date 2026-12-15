@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import DetentDial from "@/components/nutrio/DetentDial";
-import { formatValue, LIMITS, parseNumber } from "@/lib/profile";
+import { formatValue, LIMITS } from "@/lib/profile";
+import { currentValue } from "./fields";
 import { dialWindow } from "./figure-geometry";
 
 type Props = {
@@ -16,16 +17,12 @@ type Props = {
   onChange: (value: string) => void;
 };
 
-const { min: LOWEST, max: HIGHEST, start: START, step: STEP } = LIMITS.weight_kg;
-const inRange = (text: string) => {
-  const value = parseNumber(text);
-  return value !== null && value >= LOWEST && value <= HIGHEST ? value : null;
-};
+const { start: START, step: STEP } = LIMITS.weight_kg;
 
 // A weight turned on a dial (REQ-20): the same draft value as the field beside it.
 export function WeightDial({ field, labelledBy, value, other, emptyText, onChange }: Props) {
-  const current = inRange(value);
-  const marked = inRange(other);
+  const current = currentValue("weight_kg", value);
+  const marked = currentValue("weight_kg", other);
   // With no value the needle rests where the first turn starts from.
   const shown = current ?? marked ?? START;
   const [from, setFrom] = useState(() => dialWindow(shown, marked));

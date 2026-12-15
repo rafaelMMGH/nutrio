@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ageOn, changesOf, draftOf, LIMITS, parseNumber, recordLine, stepValue, validateProfile, type Changes, type Draft, type ProfileData } from "@/lib/profile";
+import { ageOn, changesOf, draftOf, LIMITS, parseNumber, recordLine, stepValue, validateProfile, type Changes, type Draft, type ProfileData, firstToMeasure, keyStep, settle } from "@/lib/profile";
 
 // specs/profile: the rules the form and the route share.
 
@@ -110,4 +110,29 @@ test("metric-dials-goal/REQ-3 a goal of 30, 150 and 70.5 is accepted; 20, 29.9, 
   const refused = (kg: number) => validateProfile({ goal: { kg, direction: "lose" } }, { weight: null, today: "2026-12-15" }).length > 0;
   for (const kg of [30, 150, 70.5]) assert.equal(refused(kg), false, String(kg));
   for (const kg of [20, 29.9, 150.1, 70.55]) assert.equal(refused(kg), true, String(kg));
+});
+
+test("profile/REQ-20 REQ-23 the slider keys: arrows one step, Page ten, Home and End the limits", () => {
+  const press = (key: string, shown = 92) => keyStep("waist_cm", shown, key);
+  assert.deepEqual(["ArrowRight", "ArrowUp", "ArrowLeft", "ArrowDown", "PageUp", "PageDown", "Home", "End"].map((key) => press(key)), [92.5, 92.5, 91.5, 91.5, 97, 87, 50, 160]);
+  assert.equal(press("a"), null);
+  assert.equal(press("PageUp", 158), 160);
+  assert.equal(keyStep("weight_kg", 81.9, "ArrowUp"), 82);
+  assert.equal(keyStep("height_cm", 174, "PageDown"), 164);
+});
+
+test("profile/REQ-23 the tape settles on a step within the limits, whatever the value has", () => {
+  assert.equal(settle("waist_cm", 92.26), 92.5);
+  assert.equal(settle("waist_cm", 92.24), 92);
+  assert.equal(settle("waist_cm", 20), 50);
+  assert.equal(settle("thigh_cm", 900), 100);
+  assert.equal(settle("weight_kg", 81.44), 81.4);
+  assert.equal(settle("height_cm", 174.6), 175);
+});
+
+test("profile/REQ-21 Medirme opens on the first measurement never saved, or on the waist", () => {
+  const one = [{ date: "2026-11-10", value: 50 }];
+  assert.equal(firstToMeasure({ chest_cm: [], waist_cm: [], arm_cm: [], thigh_cm: [] }), "chest_cm");
+  assert.equal(firstToMeasure({ chest_cm: one, waist_cm: one, arm_cm: [], thigh_cm: [] }), "arm_cm");
+  assert.equal(firstToMeasure({ chest_cm: one, waist_cm: one, arm_cm: one, thigh_cm: one }), "waist_cm");
 });

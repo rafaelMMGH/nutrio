@@ -1,24 +1,22 @@
 "use client";
 
 import { useRef, type KeyboardEvent, type PointerEvent } from "react";
-import { LIMITS, parseNumber } from "@/lib/profile";
+import { keyStep, LIMITS, settle } from "@/lib/profile";
+import { currentValue } from "./fields";
 
 const { min: MIN, max: MAX, start: START } = LIMITS.height_cm;
 /** Distance from the ruler's edge to its first and last mark, px; the same number as in profile.css. */
 const PAD = 14;
-const KEYS: Record<string, number> = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 10, PageDown: -10, Home: -MAX, End: MAX };
 
 // The height on a ruler (REQ-20): the same draft value as the field under it.
 export function HeightRuler({ labelledBy, value, onChange }: { labelledBy: string; value: string; onChange: (value: string) => void }) {
-  const typed = parseNumber(value);
-  const current = typed !== null && typed >= MIN && typed <= MAX ? Math.round(typed) : null;
+  const current = currentValue("height_cm", value);
   const shown = current ?? START;
-  const move = (height: number) => onChange(String(Math.min(MAX, Math.max(MIN, Math.round(height)))));
 
   const drag = useRef<{ id: number; moved: boolean } | null>(null);
   function moveTo(event: PointerEvent<HTMLDivElement>) {
     const box = event.currentTarget.getBoundingClientRect();
-    move(MIN + ((event.clientX - box.left - PAD) / (box.width - PAD * 2)) * (MAX - MIN));
+    onChange(String(settle("height_cm", MIN + ((event.clientX - box.left - PAD) / (box.width - PAD * 2)) * (MAX - MIN))));
   }
   function onPointerDown(event: PointerEvent<HTMLDivElement>) {
     if (drag.current || event.button !== 0) return;
@@ -38,10 +36,10 @@ export function HeightRuler({ labelledBy, value, onChange }: { labelledBy: strin
     drag.current = null;
   }
   function onKeyDown(event: KeyboardEvent) {
-    const steps = KEYS[event.key];
-    if (!steps) return;
+    const next = keyStep("height_cm", shown, event.key);
+    if (next === null) return;
     event.preventDefault();
-    move(shown + steps);
+    onChange(String(next));
   }
 
   return (

@@ -23,11 +23,14 @@ const marked = () => ({ ...window.history.state, [MARK]: true });
  * The browser's back cannot be cancelled, so with the first change the page adds a second history entry for itself: back
  * lands on the first one, the page is still mounted, and it can ask. A link replaces the extra entry instead of adding
  * one after it, so it never stays in the history.
+ *
+ * `layer` is something open over the page (Medirme): back closes it first, through the same extra entry.
  */
 // shortcut: jumping several entries at once (a long press on back) leaves without asking, as the browser gives no way to stop it.
-export function useLeaveGuard(dirty: boolean) {
+export function useLeaveGuard(dirty: boolean, layer: { open: boolean; close: () => void }) {
   const router = useRouter();
   const latest = useRef(dirty);
+  const over = useRef(layer);
   // True while an accepted exit is under way, so the browser's own warning does not ask again.
   const leaving = useRef(false);
 
@@ -35,7 +38,8 @@ export function useLeaveGuard(dirty: boolean) {
   const armed = useRef(false);
   useEffect(() => {
     latest.current = dirty;
-    if (dirty && !armed.current) {
+    over.current = layer;
+    if ((dirty || layer.open) && !armed.current) {
       // Going back lands on the first entry; without this the browser would also jump to where the first change was made.
       window.history.scrollRestoration = "manual";
       window.history.pushState(marked(), "");
@@ -67,6 +71,11 @@ export function useLeaveGuard(dirty: boolean) {
       const wasArmed = armed.current;
       armed.current = isMarked();
       if (!wasArmed || armed.current) return;
+      if (over.current.open) {
+        over.current.close();
+        // With changes, the effect above puts the entry back for the next press.
+        return;
+      }
       if (!latest.current) return window.history.back();
       // Back in place before asking, so another press while the question is open lands here again.
       window.history.pushState(marked(), "");

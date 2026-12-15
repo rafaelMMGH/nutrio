@@ -1,15 +1,17 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
+import { flushSync } from "react-dom";
 import { useRouter } from "next/navigation";
 import { Check, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import { dateKey } from "@/components/dashboard/food";
 import { useToday } from "@/components/nutrio/useToday";
 import { api } from "@/lib/client/api";
-import { changesOf, draftOf, validateProfile, type Draft, type ProfileData, type Refusal } from "@/lib/profile";
+import { changesOf, draftOf, firstToMeasure, validateProfile, VALUES, type Draft, type ProfileData, type Refusal, type ValueKey } from "@/lib/profile";
 import { BodyCard } from "./BodyCard";
 import { GeneralCard, type ActivePlan } from "./GeneralCard";
+import { Medirme } from "./Medirme";
 import { useLeaveGuard } from "./useLeaveGuard";
 import "@/components/nutrio/primitives.css";
 import "./profile.css";
@@ -66,7 +68,33 @@ export function ProfileView({ initial, plan }: { initial: ProfileData; plan: Act
   const count = Object.keys(changes).length;
   const refusals = checked && today ? validateProfile(changes, { weight: saved.weight?.kg ?? null, today }) : [];
   const errors: Errors = Object.fromEntries(refusals.map((item) => [item.field, item.message]));
-  useLeaveGuard(count > 0);
+
+  // Medirme takes the cards' place; they stay mounted and hidden, so what opened it is still there to return to (REQ-21).
+  const [measuring, setMeasuring] = useState<ValueKey | null>(null);
+  const opener = useRef<{ focus: HTMLElement | null; scroll: number } | null>(null);
+  function measure(key: ValueKey = firstToMeasure(saved.records)) {
+    opener.current = { focus: document.activeElement as HTMLElement | null, scroll: window.scrollY };
+    setMeasuring(key);
+  }
+  const open = measuring !== null;
+  useLayoutEffect(() => {
+    if (open) return;
+    const back = opener.current;
+    opener.current = null;
+    if (!back) return;
+    window.scrollTo(0, back.scroll);
+    back.focus?.focus({ preventScroll: true });
+  }, [open]);
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      // Not while the focus is in something else that closes with Escape (a dialog, the assistant).
+      if (event.key === "Escape" && !event.defaultPrevented && (event.target === document.body || form.current?.contains(event.target as Node))) setMeasuring(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open]);
+  useLeaveGuard(count > 0, { open, close: () => setMeasuring(null) });
   // The undo belongs to this page: it goes with it.
   useEffect(() => () => void toast.dismiss(DISCARDED), []);
   const set = (values: Partial<Draft>) => setDraft((current) => ({ ...current, ...values }));
@@ -78,9 +106,15 @@ export function ProfileView({ initial, plan }: { initial: ProfileData; plan: Act
     const now = dateKey(new Date());
     const found = validateProfile(changes, { weight: saved.weight?.kg ?? null, today: now });
     if (found.length) {
-      setChecked(true);
-      const first = form.current?.querySelectorAll<HTMLElement>(`[data-field="${found[0].field}"]`);
-      first?.[0]?.focus();
+      const { field } = found[0];
+      // Medirme shows the refused value; a general field is on the page, so it closes.
+      const value = field === "direction" ? "goal_kg" : VALUES.find((key) => key === field);
+      flushSync(() => {
+        setChecked(true);
+        if (measuring) setMeasuring(value ?? null);
+      });
+      const fields = [...(form.current?.querySelectorAll<HTMLElement>(`[data-field="${field}"]`) ?? [])];
+      fields.find((node) => node.getClientRects().length > 0)?.focus();
       return;
     }
     setBusy(true);
@@ -136,9 +170,10 @@ export function ProfileView({ initial, plan }: { initial: ProfileData; plan: Act
           </button>
         </div>
       </div>
-      <div className="pf-grid">
+      {measuring && <Medirme {...props} field={measuring} onField={setMeasuring} onDone={() => setMeasuring(null)} />}
+      <div className="pf-grid" hidden={open}>
         <GeneralCard {...props} plan={plan} />
-        <BodyCard {...props} />
+        <BodyCard {...props} onMeasure={measure} />
       </div>
     </form>
   );

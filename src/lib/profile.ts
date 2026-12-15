@@ -20,6 +20,9 @@ export const LIMITS: Record<ValueKey, { label: string; unit: "cm" | "kg"; min: n
   thigh_cm: { label: "Muslo", unit: "cm", min: 30, max: 100, step: 0.5, start: 55 }
 };
 
+/** The seven values in page order, which is also Medirme's. */
+export const VALUES: ValueKey[] = ["height_cm", "weight_kg", "goal_kg", ...MEASURES];
+
 /** Food icons a user can pick (public/food/<key>.png) and their names. */
 export const AVATARS = {
   avocado: "Aguacate",
@@ -107,6 +110,28 @@ export function stepValue(key: ValueKey, current: number | null, direction: 1 | 
   const steps = current / step;
   const next = direction > 0 ? Math.floor(steps + 1e-6) + 1 : Math.ceil(steps - 1e-6) - 1;
   return Math.min(max, Math.max(min, Number((next * step).toFixed(1))));
+}
+
+/** The nearest step within the limits: where a tape or a ruler let go at `value` comes to rest. */
+export function settle(key: ValueKey, value: number) {
+  const { min, max, step } = LIMITS[key];
+  return Math.min(max, Math.max(min, Number((Math.round(value / step) * step).toFixed(1))));
+}
+
+const KEY_STEPS: Record<string, number> = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 10, PageDown: -10, Home: -Infinity, End: Infinity };
+
+/** Where a pressed key takes a slider showing `shown`, or null for a key that is not the slider's. */
+export function keyStep(key: ValueKey, shown: number, pressed: string) {
+  const steps = KEY_STEPS[pressed];
+  if (steps === undefined) return null;
+  const { min, max, step } = LIMITS[key];
+  if (!Number.isFinite(steps)) return steps > 0 ? max : min;
+  return settle(key, shown + steps * step);
+}
+
+/** The measurement Medirme opens on (REQ-21): the first one never saved, or the waist. */
+export function firstToMeasure(records: Record<Measure, MeasureRecord[]>): Measure {
+  return MEASURES.find((key) => records[key].length === 0) ?? "waist_cm";
 }
 
 /** The line under a measurement: what it was while changed, else the change since the record before. */

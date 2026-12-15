@@ -863,3 +863,242 @@ test.describe("Figure and dials @profile", () => {
     expect(await frames).toBe(2);
   });
 });
+
+/* ---------- US3: Medirme ---------- */
+
+test.describe("Medirme @profile", () => {
+  const mode = (page: Page) => page.getByRole("region", { name: "Medirme" });
+  const tape = (page: Page, name: string) => mode(page).getByRole("slider", { name, exact: true });
+  const heading = (page: Page) => mode(page).getByRole("heading", { level: 3 });
+  const list = (page: Page) => mode(page).getByRole("navigation", { name: "Medidas" }).getByRole("button");
+  const openMode = (page: Page) => page.getByRole("button", { name: "Medirme", exact: true }).click();
+  const done = (page: Page) => mode(page).getByRole("button", { name: "Listo" });
+  const all = [{ date: "2026-11-10", chest: 104, waist: 92, arm: 33, thigh: 57 }];
+  const saved = (page: Page) => expect(state(page)).toHaveText("Todo guardado");
+
+  async function drag(page: Page, name: string, dx: number, { flick = false } = {}) {
+    const box = (await tape(page, name).boundingBox())!;
+    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + dx, y, { steps: 8 });
+    if (!flick) await page.waitForTimeout(150);
+    await page.mouse.up();
+  }
+
+  test("profile/REQ-21 opens on the first measurement never saved, or on Cintura, and a value's name opens on that value", async ({ chat }) => {
+    seedMeasurements([{ date: "2026-11-10", chest: 104, waist: 92 }]);
+    await openProfile(chat);
+    await openMode(chat);
+    await expect(heading(chat)).toHaveText("Brazo");
+    await expect(tape(chat, "Brazo")).toBeFocused();
+    await done(chat).click();
+    await expect(chat.getByRole("button", { name: "Medirme", exact: true })).toBeFocused();
+    sql(`update body_measurements set arm_cm = 33, thigh_cm = 57 where user_id = ${me()}`);
+    await chat.reload();
+    await expect(chat.locator(".pf[data-ready]")).toBeVisible();
+    await openMode(chat);
+    await expect(heading(chat)).toHaveText("Cintura");
+    await done(chat).click();
+    for (const name of ["Estatura", "Peso actual", "Meta de peso", "Pecho"]) {
+      await chat.getByRole("button", { name, exact: true }).click();
+      await expect(heading(chat)).toHaveText(name);
+      await done(chat).click();
+    }
+    await saved(chat);
+  });
+
+  for (const way of ["Listo", "Escape", "back"] as const) {
+    for (const change of [true, false]) {
+      test(`profile/REQ-21 ${way} returns to the same place ${change ? "with the change unsaved" : "with nothing changed"}`, async ({ chat }) => {
+        seedMeasurements(all);
+        await chat.clock.setFixedTime(NOON);
+        await chat.setViewportSize({ width: 390, height: 844 });
+        await chat.goto("/recipes");
+        await chat.getByRole("button", { name: /^Cuenta de/ }).click();
+        await chat.getByRole("menuitem", { name: "Perfil" }).click();
+        await expect(chat.locator(".pf[data-ready]")).toBeVisible();
+        const name = chat.getByRole("button", { name: "Muslo", exact: true });
+        await name.scrollIntoViewIfNeeded();
+        const before = await chat.evaluate(() => window.scrollY);
+        expect(before).toBeGreaterThan(300);
+        await name.click();
+        await expect(heading(chat)).toHaveText("Muslo");
+        if (change) await field(chat, "Muslo").fill("57.5");
+        if (way === "Listo") await done(chat).click();
+        else if (way === "Escape") await chat.keyboard.press("Escape");
+        else await chat.goBack();
+
+        await expect(mode(chat)).toBeHidden();
+        await expect.poll(() => new URL(chat.url()).pathname).toBe("/perfil");
+        await expect(name).toBeFocused();
+        await expect.poll(() => chat.evaluate(() => window.scrollY)).toBe(before);
+        await expect(field(chat, "Muslo")).toHaveValue(change ? "57.5" : "57");
+        await expect(state(chat)).toHaveText(change ? "1 cambio sin guardar" : "Todo guardado");
+
+        // One more back leaves the page, or asks if there is something to lose.
+        await chat.goBack();
+        if (change) await chat.getByRole("button", { name: "Salir sin guardar" }).click();
+        await expect.poll(() => new URL(chat.url()).pathname).toBe("/recipes");
+      });
+    }
+  }
+
+  test("profile/REQ-21 Guardar and Descartar work the same inside", async ({ chat }) => {
+    seedMeasurements(all);
+    await openProfile(chat);
+    await openMode(chat);
+    await field(chat, "Cintura").fill("91");
+    await saveAndWait(chat);
+    await expect(heading(chat)).toHaveText("Cintura");
+    expect(measurements()).toEqual(["2026-11-10|104|92|33|57", `${TODAY}||91||`]);
+    await field(chat, "Cintura").fill("88");
+    await discard(chat).click();
+    await expect(field(chat, "Cintura")).toHaveValue("91");
+    await chat.getByRole("button", { name: "Deshacer" }).click();
+    await expect(field(chat, "Cintura")).toHaveValue("88");
+  });
+
+  test("profile/REQ-13 REQ-21 a refused value opens in the mode, and a refused general field closes it", async ({ chat }) => {
+    seedMeasurements(all);
+    await openProfile(chat);
+    await openMode(chat);
+    await field(chat, "Cintura").fill("45");
+    await list(chat).filter({ hasText: "Pecho" }).click();
+    await save(chat).click();
+    await expect(heading(chat)).toHaveText("Cintura");
+    await expect(field(chat, "Cintura")).toBeFocused();
+    await expect(mode(chat).getByText("Debe estar entre 50 y 160 cm.")).toBeVisible();
+    await field(chat, "Cintura").fill("92");
+    await done(chat).click();
+    await field(chat, "Correo").fill("demo");
+    await openMode(chat);
+    await save(chat).click();
+    await expect(mode(chat)).toBeHidden();
+    await expect(field(chat, "Correo")).toBeFocused();
+  });
+
+  test("profile/REQ-22 the list has the seven values, and next and previous go round them with their help, line and area", async ({ chat }) => {
+    seedMeasurements([{ date: "2026-10-01", waist: 95 }, { date: "2026-11-10", chest: 104, waist: 92, arm: 33 }]);
+    seedLogs([{ date: "2026-12-12", weight_kg: 82 }]);
+    await openProfile(chat);
+    await chat.getByRole("button", { name: "Cintura", exact: true }).click();
+    await expect(list(chat)).toHaveText(["EstaturaSin medida", "Peso actual82.0 kg", "Meta de pesoSin meta", "Pecho104 cm", "Cintura92 cm", "Brazo33 cm", "MusloSin medida"]);
+    await expect(list(chat).nth(4)).toHaveAttribute("aria-current", "true");
+    await expect(mode(chat).getByText("Entre la última costilla y la cadera, al soltar el aire.")).toBeVisible();
+    await expect(mode(chat).getByText("−3 cm desde el 1 oct")).toBeVisible();
+    const picture = () => mode(chat).locator("canvas").first().evaluate((node) => (node as HTMLCanvasElement).toDataURL());
+    const settled = async () => {
+      let before = "";
+      await expect.poll(async () => { const now = await picture(); const same = now === before; before = now; return same; }, { intervals: [200] }).toBe(true);
+      return before;
+    };
+    const waist = await settled();
+    const next = mode(chat).getByRole("button", { name: "Medida siguiente" });
+    await next.click();
+    await expect(heading(chat)).toHaveText("Brazo");
+    await expect(field(chat, "Brazo")).toHaveValue("33");
+    await expect(mode(chat).getByText("A media altura entre el hombro y el codo, con el brazo suelto.")).toBeVisible();
+    expect(await settled()).not.toBe(waist);
+    await next.click();
+    await expect(heading(chat)).toHaveText("Muslo");
+    await next.click();
+    await expect(heading(chat)).toHaveText("Estatura");
+    await mode(chat).getByRole("button", { name: "Medida anterior" }).click();
+    await expect(heading(chat)).toHaveText("Muslo");
+    await field(chat, "Muslo").fill("57");
+    await expect(list(chat).nth(6)).toHaveText("Muslo57 cm");
+    await list(chat).nth(1).click();
+    await expect(heading(chat)).toHaveText("Peso actual");
+  });
+
+  test("profile/REQ-9 REQ-22 the goal has its direction here too", async ({ chat }) => {
+    seedLogs([{ date: "2026-12-12", weight_kg: 82 }]);
+    await openProfile(chat);
+    await chat.getByRole("button", { name: "Meta de peso", exact: true }).click();
+    await field(chat, "Meta de peso").fill("84");
+    await save(chat).click();
+    await expect(mode(chat).getByText("Elige si quieres aumentar o disminuir de peso.")).toBeVisible();
+    await expect(choose(chat, "Disminuir")).toBeFocused();
+    await choose(chat, "Disminuir").check({ force: true });
+    await mode(chat).getByRole("button", { name: "Cambiar a Aumentar" }).click();
+    await saveAndWait(chat);
+    expect(goalRows()).toEqual([{ year: 2026, month: 12, goal_kg: 84, direction: "gain" }]);
+    await done(chat).click();
+    await expect(choose(chat, "Aumentar")).toBeChecked();
+  });
+
+  test("profile/REQ-23 the tape follows the finger, coasts, and always settles on a step the number matches", async ({ chat }) => {
+    seedMeasurements(all);
+    await openProfile(chat);
+    await openMode(chat);
+    const value = async () => Number(await field(chat, "Cintura").inputValue());
+    await drag(chat, "Cintura", -88);
+    await expect.poll(value).toBe(94);
+    await drag(chat, "Cintura", -150, { flick: true });
+    await expect.poll(async () => { const a = await value(); await chat.waitForTimeout(200); return a === (await value()); }).toBe(true);
+    const rest = await value();
+    expect(rest).toBeGreaterThan(97.5);
+    expect(rest * 2).toBe(Math.round(rest * 2));
+    await expect(tape(chat, "Cintura")).toHaveAttribute("aria-valuenow", String(rest));
+    await expect(tape(chat, "Cintura")).toHaveAttribute("aria-valuetext", `${rest} cm`);
+    for (let times = 0; times < 12 && (await value()) > 50; times++) await drag(chat, "Cintura", 560);
+    await expect.poll(value).toBe(50);
+    expect(measurements()).toHaveLength(1);
+  });
+
+  for (const [width, height] of [[360, 740], [390, 844]]) {
+    test(`profile/REQ-21 NFR Layout: at ${width}x${height} the value and the whole tape are above the save bar as soon as it opens`, async ({ chat }) => {
+      seedMeasurements(all);
+      await chat.setViewportSize({ width, height });
+      await openProfile(chat);
+      await chat.getByRole("button", { name: "Muslo", exact: true }).click();
+      await tape(chat, "Muslo").press("ArrowUp");
+      await expect(state(chat)).toHaveText("1 cambio sin guardar");
+      const bar = (await chat.locator(".pf-save").boundingBox())!;
+      const band = (await tape(chat, "Muslo").boundingBox())!;
+      expect(band.y + band.height).toBeLessThanOrEqual(bar.y);
+      expect((await field(chat, "Muslo").boundingBox())!.y).toBeGreaterThan(0);
+      await expect(done(chat)).toBeInViewport({ ratio: 1 });
+      await expect(list(chat).nth(6)).toBeInViewport({ ratio: 1 });
+      await chat.waitForTimeout(600);
+      await chat.screenshot({ path: `test-results/medirme-open-${width}.png` });
+    });
+  }
+
+  test("profile/REQ-23 an empty value only looked at stays empty, and the keys move the tape", async ({ chat }) => {
+    seedMeasurements([{ date: "2026-11-10", chest: 104, waist: 92 }]);
+    await openProfile(chat);
+    await openMode(chat);
+    await expect(tape(chat, "Brazo")).toHaveAttribute("aria-valuetext", "Sin medida");
+    await tape(chat, "Brazo").click();
+    await chat.waitForTimeout(300);
+    await expect(field(chat, "Brazo")).toHaveValue("");
+    await saved(chat);
+    await chat.keyboard.press("ArrowRight");
+    await expect(field(chat, "Brazo")).toHaveValue("30.5");
+    await chat.keyboard.press("PageDown");
+    await expect(field(chat, "Brazo")).toHaveValue("25.5");
+  });
+
+  for (const scheme of ["light", "dark"] as const) {
+    test(`profile/REQ-22 NFR Layout, Accessibility: Medirme from 360 to 1440 px, ${scheme}`, async ({ chat }) => {
+      seedMeasurements([{ date: "2026-10-01", waist: 95 }, ...all]);
+      await chat.emulateMedia({ colorScheme: scheme });
+      await openProfile(chat);
+      await openMode(chat);
+      await field(chat, "Cintura").fill("90.5");
+      for (const [width, height] of [[360, 740], [390, 844], [937, 900], [938, 900], [1440, 900]]) {
+        await chat.setViewportSize({ width, height });
+        expect(await chat.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${width}`).toBe(true);
+        expect(await field(chat, "Cintura").evaluate((node) => node.scrollWidth <= node.clientWidth), `${width}`).toBe(true);
+        if (width <= 937) {
+          const small = await mode(chat).locator(":is(button, [role=slider]):visible").evaluateAll((nodes) => nodes.filter((node) => { const { width: w, height: h } = node.getBoundingClientRect(); return h < 43.5 || w < 43.5; }).map((node) => node.textContent || node.getAttribute("aria-label")));
+          expect(small, `${width}`).toEqual([]);
+        }
+        await chat.waitForTimeout(500);
+        await chat.screenshot({ path: `test-results/medirme-${scheme}-${width}.png`, fullPage: true });
+      }
+    });
+  }
+});

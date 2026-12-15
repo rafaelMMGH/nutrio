@@ -75,4 +75,14 @@ Batch H, the dials and the ruler. Commit: `T026-T027`.
 
 ## Phase 4: US3 (P3) Medirme
 
-- US3 (P3) outline: REQ-21, REQ-22, REQ-23
+Batch I, Medirme. Commit: `T028-T032`.
+
+- [x] T028 [US3] Failing unit tests for the slider keys, the value Medirme opens on and where the tape settles, cites REQ-21, REQ-23 (tests/unit/profile.test.ts)
+- [x] T029 [US3] Failing e2e: opening and the three ways back, the list, next and previous, help and zoom, the tape, refusals, sizes and keyboard, cites REQ-21, REQ-22, REQ-23 (tests/e2e/profile.spec.ts)
+- [x] T030 [US3] Shared field props and goal direction; value names that open the mode, cites REQ-21 (src/components/profile/fields.ts, src/components/profile/GoalDirection.tsx, src/components/profile/BodyCard.tsx, src/components/profile/NumberField.tsx)
+- [x] T031 [US3] Medirme with its list, reading, zoomed figure and way back, cites REQ-21, REQ-22 (src/components/profile/Medirme.tsx, src/components/profile/ProfileView.tsx, src/components/profile/useLeaveGuard.ts, src/components/profile/figure-canvas.ts)
+- [x] T032 [US3] The tape, cites REQ-23 (src/components/profile/MeasuringTape.tsx, src/components/profile/tape-canvas.ts)
+
+## Phase 5: Close
+
+- [ ] T033 [US3] Full e2e once, `spec-check profile --tests`, `ui-review` of the screenshots, then the checker over the whole feature, cites REQ-21, REQ-22, REQ-23 (no file)

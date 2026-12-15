@@ -87,7 +87,11 @@ Measurements are read `ORDER BY seq`; "latest" is by `date`, never by `seq`, as 
   - **Weight dials:** `WeightDial.tsx` over `DetentDial` in slider mode, with the other weight as its mark. The dial shows a 30 kg window; `dialWindow` moves it when the value nears an end, never during a gesture, so the whole 30 to 150 range is reachable. `DetentDial` gets an optional `page` (ten steps, NFR Accessibility); the dashboard keeps its own.
   - **Ruler:** `HeightRuler.tsx`, a slider over the full range. Touch changes it on a sideways move or a tap, so scrolling the page over it does not.
   - **Layout:** the two cards stack below 1280px, because the figure needs its own column; inside the card the figure goes above the form by container width.
-- **US3:** Medirme is a full-page layer over the same draft, with its own history entry so back closes it; it must work together with the leave guard's entry. The tape is a canvas with slider semantics.
+- **US3:** Medirme takes the place of the two cards inside the same form, so the draft, the state, "Guardar" and "Descartar" are the same ones, not copies. The cards stay mounted and hidden: what opened the mode keeps its place for the focus, and the scroll position is put back on closing.
+  - **Back:** the leave guard already keeps one extra history entry while there are changes; it now also keeps it while the mode is open. Back with the mode open closes it; only then does back ask or leave. One entry, not two.
+  - **Refusals:** a refused value opens on its value in the mode; a refused general field closes the mode and gets the focus on the page.
+  - **Shared pieces:** `fields.ts` gives each value's props (stored value, line, error, start) to the page and to the mode; `GoalDirection.tsx` is the Objetivo choice with "Cambiar a…", used by both.
+  - **Tape:** `tape-canvas.ts` (drag, inertia, settling, the saved mark), `MeasuringTape.tsx` (slider semantics). The figure gets a zoom per measurement.
 
 ## Dependencies
 
