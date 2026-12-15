@@ -52,10 +52,10 @@ Batch E, the goal moves. Commit: `T014-T017`.
 
 Batch F, leaving and privacy. Commits: `T018-T020`, `T021`.
 
-- [ ] T018 [US1] Failing e2e for discard, undo and the ways out, back button first, cites REQ-15 (tests/e2e/profile.spec.ts)
-- [ ] T019 [US1] Leave guard; stop and ask if the back button is not reliable, cites REQ-15 (src/components/profile/useLeaveGuard.ts, src/components/app/feedback.tsx, src/components/app/AppShell.tsx)
-- [ ] T020 [US1] "Descartar" with "Deshacer" for 8 seconds, cites REQ-15 (src/components/profile/ProfileView.tsx)
-- [ ] T021 [US1] Privacidad text and date, with its test, cites REQ-16 (src/app/privacidad/page.tsx, tests/e2e/profile.spec.ts)
+- [x] T018 [US1] Failing e2e for discard, undo and the ways out, back button first, cites REQ-15 (tests/e2e/profile.spec.ts)
+- [x] T019 [US1] Leave guard; stop and ask if the back button is not reliable, cites REQ-15 (src/components/profile/useLeaveGuard.ts, src/components/app/feedback.tsx, src/components/app/AppShell.tsx)
+- [x] T020 [US1] "Descartar" with "Deshacer" for 8 seconds, cites REQ-15 (src/components/profile/ProfileView.tsx)
+- [x] T021 [US1] Privacidad text and date, with its test, cites REQ-16 (src/app/privacidad/page.tsx, tests/e2e/profile.spec.ts)
 - [ ] T022 [US1] Story check: `spec-check profile --tests --story US1`, `@profile`, `@metric-dials-goal` and `@smoke` e2e, screenshots reviewed with `ui-review`, then the checker, because later stories build on the migration and the login change, cites REQ-16, REQ-17 (no file)
 
 **Done when:** T022 passes and US1 is committed.

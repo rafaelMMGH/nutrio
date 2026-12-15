@@ -520,3 +520,167 @@ test.describe("Page @profile", () => {
     await expect(toastRegion(chat).getByText("Perfil guardado")).toBeVisible();
   });
 });
+
+/* ---------- Leaving with unsaved changes ---------- */
+
+test.describe("Leaving @profile", () => {
+  const question = (page: Page) => page.getByRole("dialog", { name: "Tienes cambios sin guardar" });
+  const answer = (page: Page, name: "Seguir editando" | "Salir sin guardar") => question(page).getByRole("button", { name }).click();
+  const notes = (page: Page) => field(page, "Notas para tu próxima consulta");
+  const sidebar = (page: Page, name: string) => page.getByRole("navigation", { name: "Principal" }).getByRole("link", { name });
+  const path = (page: Page, pathname: string) => expect.poll(() => new URL(page.url()).pathname).toBe(pathname);
+
+  /** Arrives from Recetario through the app, so there is a page of the app to go back to. */
+  async function fromRecipes(page: Page) {
+    await page.clock.setFixedTime(NOON);
+    await page.goto("/recipes");
+    await page.getByRole("button", { name: /^Cuenta de/ }).click();
+    await page.getByRole("menuitem", { name: "Perfil" }).click();
+    await expect(page.locator(".pf[data-ready]")).toBeVisible();
+  }
+
+  test("profile/REQ-15 back asks every time while there are changes, keeps them or leaves in one go", async ({ chat }) => {
+    await fromRecipes(chat);
+    await notes(chat).fill("Dolor de rodilla");
+    for (let press = 0; press < 3; press++) {
+      await chat.goBack();
+      await expect(question(chat)).toBeVisible();
+      await path(chat, "/perfil");
+      await answer(chat, "Seguir editando");
+      await expect(question(chat)).toBeHidden();
+      await expect(notes(chat)).toHaveValue("Dolor de rodilla");
+    }
+    await chat.goBack();
+    await answer(chat, "Salir sin guardar");
+    await path(chat, "/recipes");
+    await expect(chat.getByRole("heading", { name: "Perfil", level: 1 })).toHaveCount(0);
+    await chat.goForward();
+    await expect(notes(chat)).toHaveValue("");
+  });
+
+  test("profile/REQ-15 back with the question open keeps asking and never leaves", async ({ chat }) => {
+    await fromRecipes(chat);
+    await notes(chat).fill("Dolor de rodilla");
+    await chat.goBack();
+    await expect(question(chat)).toBeVisible();
+    await chat.goBack();
+    await expect(question(chat)).toBeVisible();
+    await path(chat, "/perfil");
+    await answer(chat, "Seguir editando");
+    await expect(notes(chat)).toHaveValue("Dolor de rodilla");
+  });
+
+  for (const ending of ["save", "discard", "typed back"] as const) {
+    test(`profile/REQ-15 with nothing unsaved (${ending}) one back leaves, and nothing is asked`, async ({ chat }) => {
+      await fromRecipes(chat);
+      await notes(chat).fill("Dolor de rodilla");
+      await expect(state(chat)).toHaveText("1 cambio sin guardar");
+      if (ending === "save") await saveAndWait(chat);
+      else if (ending === "discard") await discard(chat).click();
+      else await notes(chat).fill("");
+      await expect(state(chat)).toHaveText("Todo guardado");
+      await chat.goBack();
+      await path(chat, "/recipes");
+      await expect(question(chat)).toBeHidden();
+    });
+  }
+
+  test("profile/REQ-15 back after a reload still takes one press", async ({ chat }) => {
+    await fromRecipes(chat);
+    await notes(chat).fill("Dolor de rodilla");
+    await saveAndWait(chat);
+    await chat.reload();
+    await expect(chat.locator(".pf[data-ready]")).toBeVisible();
+    await chat.goBack();
+    await path(chat, "/recipes");
+  });
+
+  test("profile/REQ-15 a link asks; staying keeps the changes, leaving opens it, and back from there returns", async ({ chat }) => {
+    await fromRecipes(chat);
+    await sidebar(chat, "Planes").hover();
+    await notes(chat).fill("Dolor de rodilla");
+    await sidebar(chat, "Planes").click();
+    await expect(question(chat)).toBeVisible();
+    await chat.keyboard.press("Escape");
+    await expect(question(chat)).toBeHidden();
+    await path(chat, "/perfil");
+    await expect(notes(chat)).toHaveValue("Dolor de rodilla");
+    await sidebar(chat, "Planes").click();
+    await answer(chat, "Salir sin guardar");
+    await path(chat, "/plans");
+    await expect.poll(() => chat.evaluate(() => history.scrollRestoration)).toBe("auto");
+    await chat.goBack();
+    await path(chat, "/perfil");
+    await expect(notes(chat)).toHaveValue("");
+    await chat.goBack();
+    await path(chat, "/recipes");
+  });
+
+  test("profile/REQ-15 with no changes a link opens at once", async ({ chat }) => {
+    await fromRecipes(chat);
+    await sidebar(chat, "Planes").click();
+    await path(chat, "/plans");
+    await expect(question(chat)).toBeHidden();
+  });
+
+  test("profile/REQ-15 'Cerrar sesión' asks first, and staying keeps the session", async ({ chat }) => {
+    await openProfile(chat);
+    await notes(chat).fill("Dolor de rodilla");
+    let logouts = 0;
+    // Never really signs out: the session is the one every test of this file uses.
+    await chat.route("**/api/auth/logout", (route) => {
+      logouts += 1;
+      return route.fulfill({ json: { ok: true } });
+    });
+    const signOut = async () => {
+      await chat.getByRole("button", { name: /^Cuenta de/ }).click();
+      await chat.getByRole("menuitem", { name: "Cerrar sesión" }).click();
+    };
+    await signOut();
+    await answer(chat, "Seguir editando");
+    expect(logouts).toBe(0);
+    await expect(notes(chat)).toHaveValue("Dolor de rodilla");
+    await signOut();
+    await answer(chat, "Salir sin guardar");
+    await expect.poll(() => logouts).toBe(1);
+  });
+
+  test("profile/REQ-15 reloading with changes shows the browser's own warning, and without changes does not", async ({ chat }) => {
+    await openProfile(chat);
+    const warnings: string[] = [];
+    chat.on("dialog", (dialog) => {
+      warnings.push(dialog.type());
+      return dialog.accept();
+    });
+    await notes(chat).pressSequentially("Dolor");
+    await chat.reload();
+    expect(warnings).toEqual(["beforeunload"]);
+    await expect(notes(chat)).toHaveValue("");
+    await chat.reload();
+    expect(warnings).toHaveLength(1);
+  });
+
+  test("profile/REQ-15 Descartar puts back what is saved, and Deshacer brings the changes back without losing newer ones", async ({ chat }) => {
+    await openProfile(chat);
+    await notes(chat).fill("Dolor de rodilla");
+    await field(chat, "Cintura").fill("92");
+    await discard(chat).click();
+    await expect(toastRegion(chat).getByText("Cambios descartados")).toBeVisible();
+    await expect(save(chat)).toBeFocused();
+    await expect(notes(chat)).toHaveValue("");
+    await expect(field(chat, "Cintura")).toHaveValue("");
+    await field(chat, "Cintura").fill("90");
+    await chat.getByRole("button", { name: "Deshacer" }).click();
+    await expect(notes(chat)).toHaveValue("Dolor de rodilla");
+    await expect(field(chat, "Cintura")).toHaveValue("90");
+    await expect(state(chat)).toHaveText("2 cambios sin guardar");
+  });
+});
+
+test("profile/REQ-16 Privacidad lists the profile data, says what the assistant does not use, and has a new date @profile", async ({ page }) => {
+  await page.goto("/privacidad");
+  await expect(page.getByText("Actualizado el 15 de diciembre de 2026")).toBeVisible();
+  const stored = page.getByRole("listitem").filter({ hasText: "fecha de nacimiento" });
+  for (const data of ["estatura", "medidas", "notas", "peso", "meta"]) await expect(stored).toContainText(data);
+  await expect(page.getByText("Tu fecha de nacimiento, estatura, medidas y notas solo aparecen en tu página Perfil. El asistente no las usa.")).toBeVisible();
+});

@@ -10,6 +10,7 @@ import { api } from "@/lib/client/api";
 import { changesOf, draftOf, validateProfile, type Draft, type ProfileData, type Refusal } from "@/lib/profile";
 import { BodyCard } from "./BodyCard";
 import { GeneralCard, type ActivePlan } from "./GeneralCard";
+import { useLeaveGuard } from "./useLeaveGuard";
 import "@/components/nutrio/primitives.css";
 import "./profile.css";
 
@@ -24,6 +25,8 @@ export type FormProps = {
   set: (values: Partial<Draft>) => void;
 };
 
+const DISCARDED = "nt-profile-discarded";
+
 /** Moves the fields that still hold `base` to `next`, and keeps the ones edited since. */
 function rebase(draft: Draft, base: Draft, next: Draft): Draft {
   return Object.fromEntries(Object.entries(next).map(([key, value]) => [key, draft[key as keyof Draft] === base[key as keyof Draft] ? value : draft[key as keyof Draft]])) as Draft;
@@ -33,6 +36,7 @@ function rebase(draft: Draft, base: Draft, next: Draft): Draft {
 export function ProfileView({ initial, plan }: { initial: ProfileData; plan: ActivePlan | null }) {
   const router = useRouter();
   const form = useRef<HTMLFormElement>(null);
+  const saveButton = useRef<HTMLButtonElement>(null);
   const [saved, setSaved] = useState(initial);
   const [draft, setDraft] = useState(() => draftOf(initial));
   // Messages show from the first refused save and then follow what is typed.
@@ -62,6 +66,9 @@ export function ProfileView({ initial, plan }: { initial: ProfileData; plan: Act
   const count = Object.keys(changes).length;
   const refusals = checked && today ? validateProfile(changes, { weight: saved.weight?.kg ?? null, today }) : [];
   const errors: Errors = Object.fromEntries(refusals.map((item) => [item.field, item.message]));
+  useLeaveGuard(count > 0);
+  // The undo belongs to this page: it goes with it.
+  useEffect(() => () => void toast.dismiss(DISCARDED), []);
   const set = (values: Partial<Draft>) => setDraft((current) => ({ ...current, ...values }));
 
   async function save(event: FormEvent) {
@@ -97,8 +104,13 @@ export function ProfileView({ initial, plan }: { initial: ProfileData; plan: Act
   }
 
   function discard() {
-    setDraft(draftOf(saved));
+    const base = draftOf(saved);
+    setDraft(base);
     setChecked(false);
+    // "Descartar" goes away with the changes, so focus moves beside it.
+    saveButton.current?.focus();
+    // Undoing brings back every discarded field that was not edited again meanwhile.
+    toast("Cambios descartados", { id: DISCARDED, duration: 8000, action: { label: "Deshacer", onClick: () => setDraft((current) => rebase(current, base, draft)) } });
   }
 
   const props: FormProps = { draft, saved, errors, today, set };
@@ -117,7 +129,7 @@ export function ProfileView({ initial, plan }: { initial: ProfileData; plan: Act
             </button>
           )}
           {/* aria-disabled, not disabled: a button that disables itself while focused would drop focus to <body>. */}
-          <button type="submit" className="pf-primary nt-glass is-ink" aria-disabled={busy || !count || undefined}>
+          <button ref={saveButton} type="submit" className="pf-primary nt-glass is-ink" aria-disabled={busy || !count || undefined}>
             <Check size={18} aria-hidden /> Guardar
           </button>
         </div>
