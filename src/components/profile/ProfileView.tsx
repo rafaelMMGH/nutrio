@@ -1,0 +1,125 @@
+"use client";
+
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
+import { Check, RotateCcw } from "lucide-react";
+import { toast } from "sonner";
+import { dateKey } from "@/components/dashboard/food";
+import { useToday } from "@/components/nutrio/useToday";
+import { api } from "@/lib/client/api";
+import { changesOf, draftOf, validateProfile, type Draft, type ProfileData, type Refusal } from "@/lib/profile";
+import { BodyCard } from "./BodyCard";
+import { GeneralCard, type ActivePlan } from "./GeneralCard";
+import "@/components/nutrio/primitives.css";
+import "./profile.css";
+
+export type Errors = Partial<Record<Refusal["field"], string>>;
+/** What both cards need: the draft being edited, what is stored, and the messages of the refused fields. */
+export type FormProps = {
+  draft: Draft;
+  saved: ProfileData;
+  errors: Errors;
+  /** The browser's day; null until the page is interactive, so the server and the first client render agree. */
+  today: string | null;
+  set: (values: Partial<Draft>) => void;
+};
+
+/** Moves the fields that still hold `base` to `next`, and keeps the ones edited since. */
+function rebase(draft: Draft, base: Draft, next: Draft): Draft {
+  return Object.fromEntries(Object.entries(next).map(([key, value]) => [key, draft[key as keyof Draft] === base[key as keyof Draft] ? value : draft[key as keyof Draft]])) as Draft;
+}
+
+// The Perfil page (specs/profile): one draft over the saved profile, saved together or not at all.
+export function ProfileView({ initial, plan }: { initial: ProfileData; plan: ActivePlan | null }) {
+  const router = useRouter();
+  const form = useRef<HTMLFormElement>(null);
+  const [saved, setSaved] = useState(initial);
+  const [draft, setDraft] = useState(() => draftOf(initial));
+  // Messages show from the first refused save and then follow what is typed.
+  const [checked, setChecked] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [ready, setReady] = useState(false);
+  const day = useToday();
+  const today = ready ? day : null;
+  useEffect(() => setReady(true), []);
+
+  // A refresh (after a save, or another tab's) brings the stored profile: untouched fields follow it, edits stay.
+  const known = useRef(initial);
+  useEffect(() => {
+    const base = draftOf(known.current);
+    known.current = initial;
+    setSaved(initial);
+    setDraft((current) => rebase(current, base, draftOf(initial)));
+  }, [initial]);
+
+  const changes = changesOf(saved, draft);
+  const count = Object.keys(changes).length;
+  const refusals = checked && today ? validateProfile(changes, { weight: saved.weight?.kg ?? null, today }) : [];
+  const errors: Errors = Object.fromEntries(refusals.map((item) => [item.field, item.message]));
+  const set = (values: Partial<Draft>) => setDraft((current) => ({ ...current, ...values }));
+
+  async function save(event: FormEvent) {
+    event.preventDefault();
+    if (busy || !count) return;
+    // Read now, not from the render: a page left open past midnight saves on the day of the save.
+    const now = dateKey(new Date());
+    const found = validateProfile(changes, { weight: saved.weight?.kg ?? null, today: now });
+    if (found.length) {
+      setChecked(true);
+      const first = form.current?.querySelectorAll<HTMLElement>(`[data-field="${found[0].field}"]`);
+      first?.[0]?.focus();
+      return;
+    }
+    setBusy(true);
+    const sent = draft;
+    try {
+      const { profile } = (await api("/api/profile", { method: "PUT", body: JSON.stringify({ today: now, changes }) })) as { profile: ProfileData };
+      known.current = profile;
+      setSaved(profile);
+      setDraft((current) => rebase(current, sent, draftOf(profile)));
+      setChecked(false);
+      toast.success("Perfil guardado");
+      // The top bar's name and picture come from the server.
+      router.refresh();
+    } catch (error) {
+      // The operation and the error only: never what was typed (NFR Privacy).
+      console.error("[perfil]", { op: "save-profile" }, error);
+      toast.error("No se pudo guardar tu perfil");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function discard() {
+    setDraft(draftOf(saved));
+    setChecked(false);
+  }
+
+  const props: FormProps = { draft, saved, errors, today, set };
+  return (
+    <form ref={form} className="pf" onSubmit={save} noValidate data-ready={ready ? "" : undefined}>
+      <div className="pf-head">
+        <h1>Perfil</h1>
+        <div className="pf-save" data-dirty={count ? "" : undefined}>
+          <span className="pf-state" role="status">
+            {count === 0 ? "Todo guardado" : count === 1 ? "1 cambio sin guardar" : `${count} cambios sin guardar`}
+          </span>
+          {count > 0 && (
+            <button type="button" className="pf-ghost" onClick={discard}>
+              <RotateCcw size={18} aria-hidden />
+              <span>Descartar</span>
+            </button>
+          )}
+          {/* aria-disabled, not disabled: a button that disables itself while focused would drop focus to <body>. */}
+          <button type="submit" className="pf-primary nt-glass is-ink" aria-disabled={busy || !count || undefined}>
+            <Check size={18} aria-hidden /> Guardar
+          </button>
+        </div>
+      </div>
+      <div className="pf-grid">
+        <GeneralCard {...props} plan={plan} />
+        <BodyCard {...props} />
+      </div>
+    </form>
+  );
+}

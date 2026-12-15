@@ -1097,7 +1097,7 @@ for (const scheme of ["light", "dark"] as const) {
     // At 1440 px the pill already shows the name and email, so the menu has no header of its own (it has one below 1280 px).
     await expect(page.locator(".nt-profile-btn strong")).not.toBeEmpty();
     await expect(menu.locator(".nt-menu-head")).toBeHidden();
-    await expect(menu.getByRole("menuitem")).toHaveText(["Papelera", "Cerrar sesión"]);
+    await expect(menu.getByRole("menuitem")).toHaveText(["Perfil", "Papelera", "Cerrar sesión"]);
     expect(await menu.evaluate((node) => getComputedStyle(node).backdropFilter)).toContain("blur");
     // Sign-out is the only red entry.
     const hue = (name: string) => menu.getByRole("menuitem", { name }).evaluate((node) => getComputedStyle(node).color);

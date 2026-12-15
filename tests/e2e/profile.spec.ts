@@ -1,6 +1,7 @@
-import { request as apiRequest, type APIRequestContext } from "@playwright/test";
+import { request as apiRequest, type APIRequestContext, type Page } from "@playwright/test";
 import { sql } from "./database";
-import { ask, chatUserId, clearGoalRows, createChatUser, deleteChatUser, expect, goalRows, seedLogs, serverLog, setGoalRow, setGoals, setName, test } from "./assistant-helpers";
+import { ask, chatUserId, clearGoalRows, clearPlan, createChatUser, deleteChatUser, expect, goalRows, PLAN_NAME, seedLogs, seedPlan, serverLog, setGoalRow, setGoals, setName, test } from "./assistant-helpers";
+import { expectIssues } from "./fixtures";
 
 // specs/profile: the Perfil page and its API, as their own user (assistant-helpers), so the main user is never touched.
 
@@ -173,5 +174,348 @@ test.describe("API @profile", () => {
     expect(main()).toBe(before);
     expect((await response.json()).user.name).toBe(before.split("|")[0]);
     await visitor.dispose();
+  });
+});
+
+/* ---------- The page ---------- */
+
+const NOON = new Date(`${TODAY}T12:00:00`);
+const field = (page: Page, name: string) => page.getByRole("textbox", { name, exact: true });
+const step = (page: Page, direction: "Subir" | "Bajar", name: string) => page.getByRole("button", { name: new RegExp(`^${direction} ${name} `) });
+const save = (page: Page) => page.getByRole("button", { name: "Guardar", exact: true });
+const discard = (page: Page) => page.getByRole("button", { name: "Descartar", exact: true });
+const state = (page: Page) => page.locator(".pf-state");
+const toastRegion = (page: Page) => page.locator('[aria-live="polite"]');
+const choose = (page: Page, label: "Aumentar" | "Disminuir") => page.getByRole("radio", { name: label, exact: true });
+
+async function openProfile(page: Page, now: Date = NOON) {
+  await page.clock.setFixedTime(now);
+  await page.goto("/perfil");
+  await expect(page.getByRole("heading", { name: "Perfil", level: 1 })).toBeVisible();
+  // Dates are read in the browser, so this line only exists once the page is interactive.
+  await expect(page.locator(".pf[data-ready]")).toBeVisible();
+}
+
+async function saveAndWait(page: Page) {
+  const response = page.waitForResponse((item) => item.url().endsWith("/api/profile") && item.request().method() === "PUT");
+  await save(page).click();
+  expect((await response).status()).toBe(200);
+  // An earlier save's toast may still be up: the newest comes first or last, so any one will do.
+  await expect(toastRegion(page).getByText("Perfil guardado").first()).toBeVisible();
+  await expect(state(page)).toHaveText("Todo guardado");
+}
+
+test.describe("Page @profile", () => {
+  test("@smoke profile/REQ-1 REQ-12 opens from the account menu, counts the changes, saves them together and keeps them", async ({ chat }) => {
+    seedMeasurements([{ date: "2026-11-10", waist: 93.5 }]);
+    await chat.clock.setFixedTime(NOON);
+    await chat.goto("/");
+    await chat.getByRole("button", { name: /^Cuenta de/ }).click();
+    const items = chat.getByRole("menu", { name: "Cuenta" }).getByRole("menuitem");
+    await expect(items).toHaveText(["Perfil", "Papelera", "Cerrar sesión"]);
+    await items.first().click();
+    await expect(chat).toHaveURL(/\/perfil$/);
+    await expect(chat.locator(".nt-sidebar [aria-current]")).toHaveCount(0);
+
+    await expect(state(chat)).toHaveText("Todo guardado");
+    await expect(save(chat)).toHaveAttribute("aria-disabled", "true");
+    await expect(discard(chat)).toBeHidden();
+    await field(chat, "Nombre").fill("Rafa");
+    await field(chat, "Cintura").fill("92");
+    await expect(state(chat)).toHaveText("2 cambios sin guardar");
+    await field(chat, "Cintura").fill("93.5");
+    await expect(state(chat)).toHaveText("1 cambio sin guardar");
+    await field(chat, "Cintura").fill("92");
+    await saveAndWait(chat);
+    await expect(chat.locator(".nt-profile-btn strong")).toHaveText("Rafa");
+    expect(measurements()).toEqual(["2026-11-10||93.5||", `${TODAY}||92||`]);
+
+    await chat.reload();
+    await expect(field(chat, "Nombre")).toHaveValue("Rafa");
+    await expect(field(chat, "Cintura")).toHaveValue("92");
+  });
+
+  test("profile/REQ-1 signed out, the page sends to the login", async ({ browser, baseURL }) => {
+    const context = await browser.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
+    const page = await context.newPage();
+    await page.goto("/perfil");
+    await expect(page).toHaveURL(/\/login$/);
+    await context.close();
+  });
+
+  test("profile/REQ-2 birth date with its age, exercise days and notes with a counter", async ({ chat }) => {
+    await openProfile(chat);
+    await expect(chat.locator(".pf-age")).toHaveText("");
+    await chat.getByLabel("Fecha de nacimiento").fill("1992-03-14");
+    await expect(chat.locator(".pf-age")).toHaveText("34 años");
+    await expect(chat.getByRole("radio", { name: "4 días" })).toBeChecked();
+    await chat.getByRole("radio", { name: "6 días" }).check({ force: true });
+    await expect(chat.getByText("0/1000")).toBeVisible();
+    await field(chat, "Notas para tu próxima consulta").fill("Dolor de rodilla");
+    await expect(chat.getByText("16/1000")).toBeVisible();
+    await saveAndWait(chat);
+    expect([privateRow(), column("activity_goal_days")]).toEqual(["1992-03-14||Dolor de rodilla", "6"]);
+
+    await chat.getByLabel("Fecha de nacimiento").fill("");
+    await field(chat, "Notas para tu próxima consulta").fill("");
+    await saveAndWait(chat);
+    expect(privateRow()).toBe("||");
+  });
+
+  test("profile/REQ-3 the picture is the initial until one is chosen, and the top bar follows the save", async ({ chat }) => {
+    await openProfile(chat);
+    const bar = chat.locator(".nt-profile-btn .nt-avatar");
+    await expect(bar).toHaveText("R");
+    await chat.getByRole("button", { name: "Cambiar imagen de perfil" }).click();
+    const dialog = chat.getByRole("dialog", { name: "Elige tu imagen" });
+    await expect(dialog.getByRole("button", { pressed: true })).toHaveAccessibleName("Usar tu inicial");
+    for (const name of ["Aguacate", "Fresa", "Zanahoria", "Mandarina", "Brócoli", "Huevo", "Sandía"]) await expect(dialog.getByRole("button", { name })).toBeVisible();
+    await dialog.getByRole("button", { name: "Aguacate" }).click();
+    await dialog.getByRole("button", { name: "Listo" }).click();
+    await expect(bar).toHaveText("R");
+    await saveAndWait(chat);
+    await expect(bar.locator("img")).toHaveAttribute("src", "/food/avocado.png");
+    await chat.reload();
+    await expect(chat.locator(".pf-photo img")).toHaveAttribute("src", "/food/avocado.png");
+  });
+
+  test("profile/REQ-4 the active plan with its date and link, or a way to get one", async ({ chat }) => {
+    await openProfile(chat);
+    await expect(chat.getByText("Aún no tienes un plan activo.")).toBeVisible();
+    seedPlan({ times: "all" });
+    try {
+      await chat.reload();
+      const plan = chat.getByRole("link", { name: new RegExp(PLAN_NAME) });
+      await expect(plan).toContainText(/Desde /);
+      await plan.click();
+      await expect(chat).toHaveURL(/\/plans$/);
+    } finally {
+      clearPlan();
+    }
+  });
+
+  test("profile/REQ-5 REQ-7 the number fields: steps, limits, start values, commas and emptying", async ({ chat }) => {
+    seedMeasurements([{ date: "2026-11-10", chest: 160, waist: 92 }]);
+    sql(`insert into profiles (user_id, height_cm, created_at, updated_at) values (${me()}, 174, now(), now())`);
+    await openProfile(chat);
+    const waist = field(chat, "Cintura");
+    await step(chat, "Subir", "cintura").click();
+    await expect(waist).toHaveValue("92.5");
+    await waist.press("ArrowDown");
+    await expect(waist).toHaveValue("92");
+    await expect(step(chat, "Subir", "pecho")).toHaveAttribute("aria-disabled", "true");
+
+    const arm = field(chat, "Brazo");
+    await arm.focus();
+    await arm.blur();
+    await expect(arm).toHaveValue("");
+    await expect(state(chat)).toHaveText("Todo guardado");
+    await step(chat, "Bajar", "brazo").click();
+    await expect(arm).toHaveValue("30");
+
+    await waist.fill("93,5");
+    await waist.blur();
+    await expect(waist).toHaveValue("93.5");
+    await waist.fill("");
+    await waist.blur();
+    await expect(waist).toHaveValue("92");
+
+    await field(chat, "Estatura").fill("");
+    await field(chat, "Estatura").blur();
+    await expect(field(chat, "Estatura")).toHaveValue("");
+    await expect(state(chat)).toHaveText("2 cambios sin guardar");
+  });
+
+  test("profile/REQ-5 holding a button repeats the step", async ({ chat }) => {
+    seedMeasurements([{ date: "2026-11-10", waist: 92 }]);
+    await openProfile(chat);
+    const up = step(chat, "Subir", "cintura");
+    await up.hover();
+    await chat.mouse.down();
+    await chat.clock.runFor(900);
+    await chat.mouse.up();
+    expect(Number(await field(chat, "Cintura").inputValue())).toBeGreaterThanOrEqual(94);
+  });
+
+  test("profile/REQ-6 the line under a measurement: the difference, then what it was, then the new difference", async ({ chat }) => {
+    seedMeasurements([{ date: "2026-10-01", waist: 95, arm: 33 }, { date: "2026-11-10", waist: 93.5 }]);
+    await openProfile(chat);
+    const line = (name: string) => chat.locator(".pf-number", { has: field(chat, name) }).locator(".pf-line");
+    await expect(line("Cintura")).toHaveText("−1.5 cm desde el 1 oct");
+    await expect(line("Brazo")).toHaveText("Medido el 1 oct");
+    await expect(line("Pecho")).toHaveText("");
+    await field(chat, "Cintura").fill("92");
+    await expect(line("Cintura")).toHaveText("antes 93.5 cm");
+    await saveAndWait(chat);
+    await expect(line("Cintura")).toHaveText("−1.5 cm desde el 10 nov");
+  });
+
+  test("profile/REQ-8 the weight saved here is the one the dashboard shows", async ({ chat }) => {
+    seedLogs([{ date: "2026-12-12", weight_kg: 82 }]);
+    await openProfile(chat);
+    await expect(field(chat, "Peso actual")).toHaveValue("82.0");
+    await expect(chat.getByText("Registrado el 12 dic")).toBeVisible();
+    await field(chat, "Peso actual").fill("81.5");
+    await saveAndWait(chat);
+    await expect(chat.getByText("Registrado el 15 dic")).toBeVisible();
+    await chat.goto("/");
+    await expect(chat.getByRole("slider", { name: "Peso" })).toHaveAttribute("aria-valuenow", "81.5");
+  });
+
+  test("profile/REQ-9 an inherited goal names its month and is not a change", async ({ chat }) => {
+    setGoals({ weight: 70 });
+    setGoalRow({ year: 2026, month: 10, goal_kg: 70, direction: "lose" });
+    seedLogs([{ date: "2026-11-30", weight_kg: 68 }]);
+    await openProfile(chat);
+    await expect(choose(chat, "Disminuir")).toBeChecked();
+    await expect(chat.getByText("heredada de octubre", { exact: true })).toBeVisible();
+    await field(chat, "Nombre").fill("Rafa");
+    await saveAndWait(chat);
+    expect(goalRows()).toHaveLength(1);
+  });
+
+  test("profile/REQ-9 REQ-10 the goal: refused against the weight on screen, fixed in one tap, removed on save", async ({ chat }) => {
+    seedLogs([{ date: "2026-12-12", weight_kg: 82 }]);
+    await openProfile(chat);
+    await expect(choose(chat, "Disminuir")).not.toBeChecked();
+    await choose(chat, "Disminuir").check({ force: true });
+    await field(chat, "Meta de peso").fill("84");
+    await save(chat).click();
+    const refusal = chat.getByText("Para disminuir, tu meta debe ser menor que tu peso actual (82.0 kg).");
+    await expect(refusal).toBeVisible();
+    await expect(field(chat, "Meta de peso")).toBeFocused();
+    await chat.getByRole("button", { name: "Cambiar a Aumentar" }).click();
+    await expect(refusal).toBeHidden();
+    await saveAndWait(chat);
+    expect(goalRows()).toEqual([{ year: 2026, month: 12, goal_kg: 84, direction: "gain" }]);
+
+    await field(chat, "Peso actual").fill("84");
+    await saveAndWait(chat);
+    await field(chat, "Meta de peso").fill("83");
+    await choose(chat, "Disminuir").check({ force: true });
+    await field(chat, "Peso actual").fill("83");
+    await save(chat).click();
+    await expect(chat.getByText("tu peso actual (83.0 kg)")).toBeVisible();
+    await expect(chat.getByRole("button", { name: /^Cambiar a (Aumentar|Disminuir)$/ })).toHaveCount(0);
+
+    await chat.getByRole("button", { name: "Quitar meta" }).click();
+    await expect(field(chat, "Meta de peso")).toHaveValue("");
+    expect(column("weight_goal_kg")).toBe("84");
+    await saveAndWait(chat);
+    expect(column("weight_goal_kg")).toBe("");
+    expect(goalRows()).toHaveLength(1);
+  });
+
+  test("profile/REQ-13 refused fields: nothing is stored, each has its message and the first gets the focus", async ({ chat }) => {
+    seedMeasurements([{ date: "2026-11-10", waist: 92 }]);
+    await openProfile(chat);
+    await field(chat, "Nombre").fill("Rafa");
+    await field(chat, "Correo").fill("demo");
+    await field(chat, "Cintura").fill("45");
+    await save(chat).click();
+    await expect(field(chat, "Correo")).toBeFocused();
+    await expect(field(chat, "Correo")).toHaveAccessibleDescription("Escribe un correo válido, por ejemplo nombre@correo.com.");
+    await expect(field(chat, "Cintura")).toHaveAttribute("aria-invalid", "true");
+    await expect(field(chat, "Cintura")).toHaveAccessibleDescription(/Debe estar entre 50 y 160 cm\./);
+    expect(column("name")).toBe("Rafael");
+    await field(chat, "Correo").fill("rafa@correo.com");
+    await field(chat, "Cintura").fill("91");
+    await expect(field(chat, "Cintura")).not.toHaveAttribute("aria-invalid", "true");
+    await saveAndWait(chat);
+    expect([column("name"), column("email")]).toEqual(["Rafa", "rafa@correo.com"]);
+  });
+
+  test.describe("a failed save", () => {
+    test.use({ expectedIssues: expectIssues(/PUT \/api\/profile → 500/, /Failed to load resource.*500/, /\[perfil\]/) });
+
+    test("profile/REQ-14 NFR Privacy keeps every change, says so, logs no value, and can be tried again", async ({ chat }) => {
+      const logged: string[] = [];
+      chat.on("console", (message) => message.type() === "error" && logged.push(message.text()));
+      await openProfile(chat);
+      await chat.route("**/api/profile", (route) => route.fulfill({ status: 500, json: { error: "Internal error" } }));
+      await field(chat, "Cintura").fill("92");
+      await save(chat).click();
+      await expect(toastRegion(chat).getByText("No se pudo guardar tu perfil")).toBeVisible();
+      await expect(field(chat, "Cintura")).toHaveValue("92");
+      await expect(state(chat)).toHaveText("1 cambio sin guardar");
+      expect(logged.find((text) => text.includes("[perfil]"))).not.toContain("92");
+      await chat.unroute("**/api/profile");
+      await saveAndWait(chat);
+      expect(measurements()).toEqual([`${TODAY}||92||`]);
+    });
+  });
+
+  test("profile/REQ-14 one save at a time, and what is typed meanwhile stays as a change", async ({ chat }) => {
+    await openProfile(chat);
+    let release: () => void = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    let requests = 0;
+    await chat.route("**/api/profile", async (route) => {
+      requests += 1;
+      await held;
+      await route.continue();
+    });
+    await field(chat, "Cintura").fill("92");
+    await save(chat).click();
+    await expect(save(chat)).toHaveAttribute("aria-disabled", "true");
+    await save(chat).click({ force: true });
+    await field(chat, "Brazo").fill("33");
+    release();
+    await expect(toastRegion(chat).getByText("Perfil guardado")).toBeVisible();
+    expect(requests).toBe(1);
+    await expect(field(chat, "Brazo")).toHaveValue("33");
+    await expect(state(chat)).toHaveText("1 cambio sin guardar");
+  });
+
+  for (const scheme of ["light", "dark"] as const) {
+    test(`profile/REQ-12 NFR Layout, Accessibility: 360 to 1440 px, ${scheme}: no sideways scroll, 44 px targets and the save bar in view`, async ({ chat }) => {
+      setName("M".repeat(80));
+      seedMeasurements([{ date: "2026-10-01", chest: 104, waist: 95 }, { date: "2026-11-10", waist: 93.5 }]);
+      seedLogs([{ date: "2026-12-12", weight_kg: 82 }]);
+      setGoals({ weight: 76 });
+      setGoalRow({ year: 2026, month: 10, goal_kg: 76, direction: "lose" });
+      sql(`insert into profiles (user_id, birth_date, height_cm, notes, created_at, updated_at) values (${me()}, '1992-03-14', 174, 'Dolor de rodilla al correr.', now(), now()); update users set avatar = 'avocado' where id = ${me()}`);
+      await chat.emulateMedia({ colorScheme: scheme });
+      await openProfile(chat);
+      await field(chat, "Cintura").fill("45");
+      await save(chat).click();
+      for (const [width, height] of [[360, 740], [390, 844], [937, 900], [938, 900], [1440, 900]]) {
+        await chat.setViewportSize({ width, height });
+        expect(await chat.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${width}`).toBe(true);
+        if (width <= 937) {
+          await chat.evaluate(() => window.scrollTo(0, 0));
+          await expect(save(chat)).toBeInViewport({ ratio: 1 });
+          const small = await chat.locator(".pf :is(button, a, .pf-days label, .pf-choice label):visible").evaluateAll((nodes) => nodes.filter((node) => { const { width: w, height: h } = node.getBoundingClientRect(); return h < 43.5 || w < 43.5; }).map((node) => node.textContent || node.getAttribute("aria-label")));
+          expect(small, `${width}`).toEqual([]);
+        }
+        await chat.screenshot({ path: `test-results/profile-${scheme}-${width}.png`, fullPage: true });
+      }
+    });
+  }
+
+  test("profile/REQ-13 NFR Accessibility: the whole form works with the keyboard, with a visible focus", async ({ chat }) => {
+    seedLogs([{ date: "2026-12-12", weight_kg: 82 }]);
+    await openProfile(chat);
+    await chat.getByRole("button", { name: "Cambiar imagen de perfil" }).focus();
+    const names: string[] = [];
+    for (let press = 0; press < 40; press++) {
+      const { name, ring } = await chat.evaluate(() => {
+        const node = document.activeElement as HTMLInputElement;
+        const shows = (element: Element | null) => {
+          if (!element) return false;
+          const style = getComputedStyle(element);
+          return (style.outlineStyle !== "none" && parseFloat(style.outlineWidth) > 0) || style.boxShadow !== "none";
+        };
+        return { name: node.getAttribute("aria-label") || node.dataset.field || node.textContent || "", ring: shows(node) || shows(node.closest(".pf-input, .pf-number-box, label")) };
+      });
+      if (!(await chat.evaluate(() => !!document.activeElement?.closest(".pf")))) break;
+      expect(ring, name).toBe(true);
+      names.push(name);
+      await chat.keyboard.press("Tab");
+    }
+    for (const key of ["name", "email", "birth_date", "notes", "height_cm", "weight_kg", "goal_kg", "chest_cm", "waist_cm", "arm_cm", "thigh_cm"]) expect(names, key).toContain(key);
+    await field(chat, "Cintura").fill("92");
+    await field(chat, "Cintura").press("Enter");
+    await expect(toastRegion(chat).getByText("Perfil guardado")).toBeVisible();
   });
 });

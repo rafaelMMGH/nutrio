@@ -73,7 +73,7 @@
   color: var(--nt-ink);
 }
 /* The geometric sans only applies to the new frame and the dashboard; inner pages keep their own typeface. */
-.nt-topbar, .nt-sidebar, .nt-dash { font-family: var(--font-nt), system-ui, sans-serif; }
+.nt-topbar, .nt-sidebar, .nt-dash, .pf, .pf-dialog { font-family: var(--font-nt), system-ui, sans-serif; }
 
 /* Dark theme: a basic inversion of the neutrals; the coloured cards keep their light ink. */
 html.dark:not(:has([data-theme-lock])) .nt {

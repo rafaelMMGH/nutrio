@@ -8,13 +8,14 @@ import { accountNav, hrefFor } from "@/components/app/navigation";
 import { useDismiss } from "@/components/useDismiss";
 import { MAX_MESSAGE, messageLength } from "@/lib/assistant";
 import { useMediaQuery } from "@/lib/client/useMediaQuery";
+import { Avatar } from "./Avatar";
 import { Emblem } from "./Emblem";
 import { IconButton } from "./primitives";
 import "./primitives.css";
 import "./shell.css";
 
 export type Chef = { latest: { id: string; name: string }[]; rest: number };
-type User = { name: string; email: string };
+type User = { name: string; email: string; avatar?: string | null };
 
 // Top bar of the redesigned layout (alt-dashboard §5.1). Alerts, notes and inbox are visual only (§7).
 export function TopBar({ user, chef, busy, onAsk, onUpload, onLogout, inert }: { user: User; chef: Chef; busy: boolean; onAsk: (message: string) => Promise<void>; onUpload: () => void; onLogout: () => void; inert?: boolean }) {
@@ -121,9 +122,7 @@ function ProfileMenu({ user, onLogout }: { user: User; onLogout: () => void }) {
   return (
     <div className="nt-profile" ref={ref} data-open={open ? "" : undefined} onPointerEnter={enter} onPointerLeave={leave}>
       <button type="button" className="nt-profile-btn" aria-haspopup="menu" aria-expanded={open} aria-label={`Cuenta de ${user.name}`} onClick={toggle}>
-        <span className="nt-avatar nt-glass" aria-hidden>
-          {String(user.name || "U").charAt(0).toUpperCase()}
-        </span>
+        <Avatar className="nt-avatar nt-glass" name={user.name} avatar={user.avatar} />
         <span className="nt-profile-text">
           <strong>{user.name}</strong>
           <small>{user.email}</small>

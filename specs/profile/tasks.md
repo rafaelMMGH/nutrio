@@ -38,10 +38,10 @@ Batch C, server. Commit: `T006-T008`, then `T009` on its own.
 
 Batch D, page. Commits: `T010-T012`, `T013`.
 
-- [ ] T010 [US1] Failing e2e for the page: smoke path, menu, general data, picture, plan row, values, save, refusals, failure, keyboard, sizes and themes, cites REQ-1, REQ-2, REQ-3, REQ-4, REQ-5, REQ-7, REQ-12, REQ-13, REQ-14 (tests/e2e/profile.spec.ts, tests/e2e/dashboard.spec.ts)
-- [ ] T011 [US1] Picture component, menu item and route name, cites REQ-1, REQ-3 (src/components/nutrio/Avatar.tsx, src/components/nutrio/TopBar.tsx, src/components/app/navigation.ts, src/components/app/AppShell.tsx, src/app/(dashboard)/layout.tsx, src/components/nutrio/shell.css)
-- [ ] T012 [US1] Page, form state, save bar and "Información general", cites REQ-1, REQ-2, REQ-3, REQ-4, REQ-12, REQ-13, REQ-14 (src/app/(dashboard)/perfil/page.tsx, src/components/profile)
-- [ ] T013 [US1] "Medidas corporales" with the seven values, record lines and the goal, cites REQ-5, REQ-6, REQ-7, REQ-8, REQ-9, REQ-10 (src/components/profile/BodyCard.tsx, src/components/profile/NumberField.tsx)
+- [x] T010 [US1] Failing e2e for the page: smoke path, menu, general data, picture, plan row, values, save, refusals, failure, keyboard, sizes and themes, cites REQ-1, REQ-2, REQ-3, REQ-4, REQ-5, REQ-7, REQ-12, REQ-13, REQ-14 (tests/e2e/profile.spec.ts, tests/e2e/dashboard.spec.ts)
+- [x] T011 [US1] Picture component, menu item and route name, cites REQ-1, REQ-3 (src/components/nutrio/Avatar.tsx, src/components/nutrio/TopBar.tsx, src/components/app/navigation.ts, src/components/app/AppShell.tsx, src/app/(dashboard)/layout.tsx, src/components/nutrio/shell.css)
+- [x] T012 [US1] Page, form state, save bar and "Información general", cites REQ-1, REQ-2, REQ-3, REQ-4, REQ-12, REQ-13, REQ-14 (src/app/(dashboard)/perfil/page.tsx, src/components/profile)
+- [x] T013 [US1] "Medidas corporales" with the seven values, record lines and the goal, cites REQ-5, REQ-6, REQ-7, REQ-8, REQ-9, REQ-10 (src/components/profile/BodyCard.tsx, src/components/profile/NumberField.tsx)
 
 Batch E, the goal moves. Commit: `T014-T017`.
 

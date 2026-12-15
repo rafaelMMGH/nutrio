@@ -14,7 +14,7 @@ import "./shell.css";
 import { api, getErrorMessage } from "@/lib/client/api";
 import { useMediaQuery } from "@/lib/client/useMediaQuery";
 
-export type ShellUser = { name: string; email: string };
+export type ShellUser = { name: string; email: string; avatar?: string | null };
 
 type Shell = {
   /** Re-runs the Server Components for the current route and tells client-loaded views to refetch. */

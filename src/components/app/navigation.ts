@@ -1,6 +1,6 @@
-import { ChartColumn, CalendarDays, CookingPot, LayoutGrid, Settings, ShoppingBasket, Trash2 } from "lucide-react";
+import { ChartColumn, CalendarDays, CookingPot, LayoutGrid, Settings, ShoppingBasket, Trash2, UserRound } from "lucide-react";
 
-export type ViewKey = "dashboard" | "plans" | "recipes" | "groceries" | "settings" | "trash";
+export type ViewKey = "dashboard" | "plans" | "recipes" | "groceries" | "settings" | "trash" | "profile";
 
 const ROUTES: Record<ViewKey, string> = {
   dashboard: "/",
@@ -8,7 +8,8 @@ const ROUTES: Record<ViewKey, string> = {
   recipes: "/recipes",
   groceries: "/groceries",
   settings: "/settings",
-  trash: "/trash"
+  trash: "/trash",
+  profile: "/perfil"
 };
 
 export function hrefFor(view: ViewKey) {
@@ -26,7 +27,10 @@ export const sidebarNav: { key: ViewKey | null; label: string; icon: any; bottom
 ];
 
 // Account menu entries that are not in the sidebar.
-export const accountNav: { key: ViewKey; label: string; icon: any }[] = [{ key: "trash", label: "Papelera", icon: Trash2 }];
+export const accountNav: { key: ViewKey; label: string; icon: any }[] = [
+  { key: "profile", label: "Perfil", icon: UserRound },
+  { key: "trash", label: "Papelera", icon: Trash2 }
+];
 
 // Which nav item a URL belongs to, e.g. "/recipes/abc" -> recipes.
 export function activeView(pathname: string): ViewKey {
