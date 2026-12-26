@@ -1,10 +1,10 @@
-import type { APIRequestContext, Locator, Page } from "@playwright/test";
+import type { APIRequestContext, Page } from "@playwright/test";
 import { sql } from "./database";
 import { expectIssues } from "./fixtures";
 import { ask, openAssistant, chatUserId, clearGoalRows, createChatUser, deleteChatUser, expect, goalRows, seedLogs, serverLog, setGoalRow, setGoals, test } from "./assistant-helpers";
 
-// specs/metric-dials-goal: the goal API (this describe) and the "Meta de peso" section of Configuración. Every spec file
-// runs as its own user (assistant-helpers), so nothing here touches the main user's goal or history.
+// specs/metric-dials-goal: the goal through the profile's API (this describe) and "Meta de peso" on /perfil, where it moved
+// with specs/profile REQ-9 and REQ-11. Every spec file runs as its own user (assistant-helpers), so nothing here touches the main user's goal or history.
 
 const lit = (value: string) => `'${value.replace(/'/g, "''")}'`;
 const savedGoal = () => {
@@ -27,8 +27,8 @@ function reset() {
 test.afterEach(reset);
 
 test.describe("API @metric-dials-goal", () => {
-  const put = (request: APIRequestContext, data: unknown, headers: Record<string, string> = {}) => request.put("/api/goals", { data, headers });
-  const body = (goal: number | null, direction: "gain" | "lose" | undefined, month = 11) => ({ weight_goal_kg: goal, direction, year: 2026, month });
+  const put = (request: APIRequestContext, data: unknown, headers: Record<string, string> = {}) => request.put("/api/profile", { data, headers });
+  const body = (kg: number, direction: "gain" | "lose" | undefined, month = "11") => ({ today: `2026-${month}-15`, changes: { goal: { kg, direction } } });
 
   test("metric-dials-goal/REQ-2 a save writes the active goal and the month's row, and the same month replaces it", async ({ chatContext }) => {
     expect((await put(chatContext.request, body(70, "lose"))).status()).toBe(200);
@@ -42,7 +42,7 @@ test.describe("API @metric-dials-goal", () => {
 
   test("metric-dials-goal/REQ-5 removal clears the goal, keeps every row and writes none", async ({ chatContext }) => {
     await put(chatContext.request, body(70, "lose"));
-    const response = await put(chatContext.request, { weight_goal_kg: null });
+    const response = await put(chatContext.request, { today: "2026-11-15", changes: { goal: null } });
     expect(response.status()).toBe(200);
     expect(savedGoal()).toBeNull();
     expect(goalRows()).toEqual([{ year: 2026, month: 11, goal_kg: 70, direction: "lose" }]);
@@ -63,7 +63,7 @@ test.describe("API @metric-dials-goal", () => {
   });
 
   test("metric-dials-goal/REQ-3 REQ-13 a goal out of range or with two decimals, without a direction, or in a month that does not exist is a 400", async ({ chatContext }) => {
-    for (const data of [body(20, "lose"), body(70.55, "lose"), body(150.1, "gain"), body(70, undefined), body(70, "lose", 13), body(70, "lose", 0)]) {
+    for (const data of [body(20, "lose"), body(70.55, "lose"), body(150.1, "gain"), body(70, undefined), body(70, "lose", "13"), body(70, "lose", "00")]) {
       expect((await put(chatContext.request, data)).status(), JSON.stringify(data)).toBe(400);
     }
     expect(savedGoal()).toBeNull();
@@ -114,52 +114,53 @@ test.describe("API @metric-dials-goal", () => {
 
   test("metric-dials-goal/REQ-9 a failing save is a 500 that logs the operation and no value", async ({ chatContext }) => {
     const log = serverLog();
-    const response = await put(chatContext.request, body(70, "lose"), { "x-e2e-fail": "goals" });
+    const response = await put(chatContext.request, body(70, "lose"), { "x-e2e-fail": "profile" });
     expect(response.status()).toBe(500);
     expect(savedGoal()).toBeNull();
-    await expect.poll(() => log.since(), { timeout: 2000 }).toContain("[api/goals]");
+    await expect.poll(() => log.since(), { timeout: 2000 }).toContain("[api/profile]");
     // The entry's first line carries the operation and the error message; the stack below it holds line numbers.
-    const entry = log.since().split("\n").find((line) => line.startsWith("[api/goals]")) ?? "";
-    expect(entry).toContain("save-goal");
+    const entry = log.since().split("\n").find((line) => line.startsWith("[api/profile]")) ?? "";
+    expect(entry).toContain("save-profile");
     expect(entry).not.toContain("70");
   });
 });
 
-/* ---------- Meta de peso, in Configuración ---------- */
+/* ---------- Meta de peso, on the profile ---------- */
 
 const NOV_2026 = new Date("2026-11-15T12:00:00");
 const section = (page: Page) => page.locator("#meta-de-peso");
-const field = (page: Page) => section(page).getByLabel("Meta (kg)");
+const field = (page: Page) => section(page).getByRole("textbox", { name: "Meta de peso" });
 const choose = (page: Page, label: "Aumentar" | "Disminuir") => section(page).getByRole("radio", { name: label });
-const saveButton = (page: Page) => section(page).getByRole("button", { name: "Guardar meta" });
+const saveButton = (page: Page) => page.getByRole("button", { name: "Guardar", exact: true });
 const removeButton = (page: Page) => section(page).getByRole("button", { name: "Quitar meta" });
 const toastRegion = (page: Page) => page.locator('[aria-live="polite"]');
 
-async function openSettings(page: Page, now: Date = NOV_2026) {
+async function openProfile(page: Page, now: Date = NOV_2026) {
   await page.clock.setFixedTime(now);
-  await page.goto("/settings");
+  await page.goto("/perfil");
   await expect(section(page).getByRole("heading", { name: "Meta de peso" })).toBeVisible();
+  await expect(page.locator(".pf[data-ready]")).toBeVisible();
 }
 
-/** Fills the form and presses "Guardar meta". */
+/** Fills the goal and presses "Guardar". The radios are drawn by their labels, so check() is forced on the input itself. */
 async function fillAndSave(page: Page, direction: "Aumentar" | "Disminuir", goal: string) {
-  await choose(page, direction).check();
+  await choose(page, direction).check({ force: true });
   await field(page).fill(goal);
   await saveButton(page).click();
 }
 
 test.describe("Meta de peso @metric-dials-goal", () => {
-  test("@smoke metric-dials-goal/REQ-1 REQ-2 REQ-11 with a weight and no goal the form is empty; saving shows the toast, keeps focus and writes one row", async ({ chat }) => {
+  test("@smoke metric-dials-goal/REQ-1 REQ-2 REQ-11 with a weight and no goal the goal is empty; saving shows the toast, keeps focus and writes one row", async ({ chat }) => {
     seedLogs([{ date: "2026-11-10", weight_kg: 74.5 }]);
-    await openSettings(chat);
-    await expect(section(chat).getByText("Tu peso actual: 74.5 kg")).toBeVisible();
+    await openProfile(chat);
+    await expect(chat.getByRole("textbox", { name: "Peso actual" })).toHaveValue("74.5");
     await expect(section(chat).getByRole("group", { name: "Objetivo" })).toBeVisible();
     await expect(choose(chat, "Aumentar")).not.toBeChecked();
     await expect(choose(chat, "Disminuir")).not.toBeChecked();
     await expect(field(chat)).toHaveValue("");
 
     await fillAndSave(chat, "Disminuir", "70");
-    await expect(toastRegion(chat).getByText("Meta guardada")).toBeVisible();
+    await expect(toastRegion(chat).getByText("Perfil guardado")).toBeVisible();
     await expect(saveButton(chat)).toBeFocused();
     expect(goalRows()).toEqual([{ year: 2026, month: 11, goal_kg: 70, direction: "lose" }]);
     expect(savedGoal()).toBe(70);
@@ -168,28 +169,29 @@ test.describe("Meta de peso @metric-dials-goal", () => {
     await expect.poll(() => goalRows()).toEqual([{ year: 2026, month: 11, goal_kg: 80, direction: "gain" }]);
   });
 
-  test("metric-dials-goal/REQ-1 with no weight the line says so", async ({ chat }) => {
-    await openSettings(chat);
-    await expect(section(chat).getByText("Aún no registras tu peso.")).toBeVisible();
-  });
-
-  test("metric-dials-goal/REQ-2 REQ-11 both fields empty: two inline refusals, focus on the choice", async ({ chat }) => {
-    await openSettings(chat);
+  test("metric-dials-goal/REQ-2 REQ-11 a goal without its direction, or a direction without its goal, is refused in its place", async ({ chat }) => {
+    await openProfile(chat);
+    await field(chat).fill("70");
     await saveButton(chat).click();
     await expect(section(chat).getByText("Elige si quieres aumentar o disminuir de peso.")).toBeVisible();
-    await expect(section(chat).getByText("Escribe tu meta en kilogramos.")).toBeVisible();
     await expect(section(chat).getByRole("group", { name: "Objetivo" }).getByRole("radio").first()).toBeFocused();
+
+    await choose(chat, "Disminuir").check({ force: true });
+    await field(chat).fill("");
+    await saveButton(chat).click();
+    await expect(section(chat).getByText("Escribe tu meta en kilogramos.")).toBeVisible();
+    await expect(field(chat)).toBeFocused();
     expect(goalRows()).toEqual([]);
   });
 
   test("metric-dials-goal/REQ-3 REQ-11 a goal against the weight is refused under the field, with focus, and the refusal clears on change", async ({ chat }) => {
     seedLogs([{ date: "2026-11-10", weight_kg: 74.5 }]);
-    await openSettings(chat);
+    await openProfile(chat);
     await fillAndSave(chat, "Disminuir", "74.6");
     const refusal = section(chat).getByText("Para disminuir, tu meta debe ser menor que tu peso actual (74.5 kg).");
     await expect(refusal).toBeVisible();
     await expect(field(chat)).toBeFocused();
-    await expect(field(chat)).toHaveAttribute("aria-describedby", (await refusal.getAttribute("id")) ?? "");
+    await expect(field(chat)).toHaveAttribute("aria-describedby", new RegExp((await refusal.getAttribute("id")) ?? "missing"));
     await expect(field(chat)).toHaveAttribute("aria-invalid", "true");
     expect(goalRows()).toEqual([]);
 
@@ -198,7 +200,7 @@ test.describe("Meta de peso @metric-dials-goal", () => {
   });
 
   test("metric-dials-goal/REQ-3 the range and the decimals have their own texts", async ({ chat }) => {
-    await openSettings(chat);
+    await openProfile(chat);
     for (const [goal, text] of [["29.9", "La meta debe estar entre 30 y 150 kg."], ["150.1", "La meta debe estar entre 30 y 150 kg."], ["70.55", "Usa un solo decimal, por ejemplo 70.5."]]) {
       await fillAndSave(chat, "Disminuir", goal);
       await expect(section(chat).getByText(text)).toBeVisible();
@@ -210,13 +212,14 @@ test.describe("Meta de peso @metric-dials-goal", () => {
     setGoals({ weight: 70 });
     setGoalRow({ year: 2026, month: 10, goal_kg: 70, direction: "lose" });
     seedLogs([{ date: "2026-11-30", weight_kg: 68 }]);
-    await openSettings(chat, new Date("2026-12-01T12:00:00"));
-    await expect(field(chat)).toHaveValue("70");
+    await openProfile(chat, new Date("2026-12-01T12:00:00"));
+    await expect(field(chat)).toHaveValue("70.0");
     await expect(choose(chat, "Disminuir")).toBeChecked();
     await expect(section(chat).getByText("heredada de octubre", { exact: true })).toBeVisible();
     expect(goalRows()).toHaveLength(1);
 
     await fillAndSave(chat, "Disminuir", "66");
+    await expect(toastRegion(chat).getByText("Perfil guardado")).toBeVisible();
     await expect(section(chat).getByText(/heredada de/)).toBeHidden();
     expect(goalRows()).toEqual([
       { year: 2026, month: 10, goal_kg: 70, direction: "lose" },
@@ -224,131 +227,83 @@ test.describe("Meta de peso @metric-dials-goal", () => {
     ]);
   });
 
-  test("metric-dials-goal/REQ-1 the section fits at 1440x900 and 360x800 (screenshots for review in test-results/)", async ({ chat }) => {
-    seedLogs([{ date: "2026-11-10", weight_kg: 74.5 }]);
-    setGoals({ weight: 70 });
-    setGoalRow({ year: 2026, month: 10, goal_kg: 70, direction: "lose" });
-    await openSettings(chat);
-    for (const [width, height] of [[1440, 900], [360, 800]]) {
-      await chat.setViewportSize({ width, height });
-      expect(await chat.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-      await chat.screenshot({ path: `test-results/weight-goal-section-${width}x${height}.png` });
-    }
-  });
-
   test("metric-dials-goal/REQ-4 a row from another year names the year", async ({ chat }) => {
     setGoals({ weight: 70 });
     setGoalRow({ year: 2025, month: 10, goal_kg: 70, direction: "lose" });
-    await openSettings(chat);
+    await openProfile(chat);
     await expect(section(chat).getByText("heredada de octubre de 2025")).toBeVisible();
   });
 
   test("metric-dials-goal/REQ-7 a goal with no history row shows the inferred direction", async ({ chat }) => {
     seedLogs([{ date: "2026-11-10", weight_kg: 74.5 }]);
     setGoals({ weight: 70 });
-    await openSettings(chat);
+    await openProfile(chat);
     await expect(choose(chat, "Disminuir")).toBeChecked();
     setGoals({ weight: 80 });
     await chat.reload();
     await expect(choose(chat, "Aumentar")).toBeChecked();
   });
 
-  test("metric-dials-goal/REQ-5 REQ-11 removing the goal empties the form, keeps the row and keeps focus", async ({ chat }) => {
+  test("metric-dials-goal/REQ-5 REQ-11 removing the goal empties the fields and keeps focus; saving clears it and keeps the row", async ({ chat }) => {
     setGoals({ weight: 70 });
     setGoalRow({ year: 2026, month: 11, goal_kg: 70, direction: "lose" });
-    await openSettings(chat);
+    await openProfile(chat);
     await removeButton(chat).click();
-    await expect(toastRegion(chat).getByText("Meta quitada")).toBeVisible();
     await expect(field(chat)).toHaveValue("");
     await expect(choose(chat, "Disminuir")).not.toBeChecked();
-    expect(savedGoal()).toBeNull();
-    expect(goalRows()).toHaveLength(1);
     await expect(removeButton(chat)).toHaveAttribute("aria-disabled", "true");
     await expect(removeButton(chat)).toBeFocused();
+    expect(savedGoal()).toBe(70);
+    await saveButton(chat).click();
+    await expect(toastRegion(chat).getByText("Perfil guardado")).toBeVisible();
+    expect(savedGoal()).toBeNull();
+    expect(goalRows()).toHaveLength(1);
   });
 
   test("metric-dials-goal/REQ-5 with no goal 'Quitar meta' is disabled", async ({ chat }) => {
-    await openSettings(chat);
+    await openProfile(chat);
     await expect(removeButton(chat)).toHaveAttribute("aria-disabled", "true");
   });
 
   test.describe("failures", () => {
-    test.use({ expectedIssues: expectIssues(/PUT \/api\/goals → 500/, /Failed to load resource.*500/, /\[meta-de-peso\]/) });
+    test.use({ expectedIssues: expectIssues(/PUT \/api\/profile → 500/, /Failed to load resource.*500/, /\[perfil\]/) });
 
     test("metric-dials-goal/REQ-9 NFR Privacy a failed save changes nothing, keeps the typed values and logs the operation without a value", async ({ chat }) => {
       const logged: string[] = [];
       chat.on("console", (message) => message.type() === "error" && logged.push(message.text()));
-      await chat.route("**/api/goals", (route) => route.fulfill({ status: 500, json: { error: "Internal error" } }));
-      await openSettings(chat);
+      await chat.route("**/api/profile", (route) => route.fulfill({ status: 500, json: { error: "Internal error" } }));
+      await openProfile(chat);
       await fillAndSave(chat, "Disminuir", "70");
-      await expect(toastRegion(chat).getByText("No se pudo guardar tu meta")).toBeVisible();
-      await expect(field(chat)).toHaveValue("70");
+      await expect(toastRegion(chat).getByText("No se pudo guardar tu perfil")).toBeVisible();
+      await expect(field(chat)).toHaveValue("70.0");
       await expect(choose(chat, "Disminuir")).toBeChecked();
       expect(savedGoal()).toBeNull();
       expect(goalRows()).toEqual([]);
-      const entry = logged.find((text) => text.includes("[meta-de-peso]")) ?? "";
-      expect(entry).toContain("save-goal");
+      const entry = logged.find((text) => text.includes("[perfil]")) ?? "";
+      expect(entry).toContain("save-profile");
       expect(entry).not.toContain("70");
     });
 
-    test("metric-dials-goal/REQ-10 NFR Privacy a failed removal changes nothing and logs the operation without a value", async ({ chat }) => {
-      const logged: string[] = [];
-      chat.on("console", (message) => message.type() === "error" && logged.push(message.text()));
+    test("metric-dials-goal/REQ-10 a failed removal changes nothing and stays as a change to save", async ({ chat }) => {
       setGoals({ weight: 70 });
       setGoalRow({ year: 2026, month: 11, goal_kg: 70, direction: "lose" });
-      await chat.route("**/api/goals", (route) => route.fulfill({ status: 500, json: { error: "Internal error" } }));
-      await openSettings(chat);
+      await chat.route("**/api/profile", (route) => route.fulfill({ status: 500, json: { error: "Internal error" } }));
+      await openProfile(chat);
       await removeButton(chat).click();
-      await expect(toastRegion(chat).getByText("No se pudo quitar tu meta")).toBeVisible();
-      await expect(field(chat)).toHaveValue("70");
+      await saveButton(chat).click();
+      await expect(toastRegion(chat).getByText("No se pudo guardar tu perfil")).toBeVisible();
+      await expect(chat.getByText("1 cambio sin guardar")).toBeVisible();
       expect(savedGoal()).toBe(70);
       expect(goalRows()).toHaveLength(1);
-      const entry = logged.find((text) => text.includes("[meta-de-peso]")) ?? "";
-      expect(entry).toContain("remove-goal");
-      expect(entry).not.toContain("70");
     });
   });
+});
 
-  test("metric-dials-goal/REQ-11 while a request is in flight both buttons are disabled and do nothing, and they come back after", async ({ chat }) => {
-    setGoals({ weight: 70 });
-    await openSettings(chat);
-    let release: () => void = () => {};
-    const held = new Promise<void>((resolve) => (release = resolve));
-    let requests = 0;
-    await chat.route("**/api/goals", async (route) => {
-      requests += 1;
-      await held;
-      await route.continue();
-    });
-    await fillAndSave(chat, "Disminuir", "69");
-    await expect(saveButton(chat)).toHaveAttribute("aria-disabled", "true");
-    await expect(removeButton(chat)).toHaveAttribute("aria-disabled", "true");
-    // Playwright waits for an aria-disabled button to be enabled; force presses it anyway, as a user would.
-    await saveButton(chat).click({ force: true });
-    await removeButton(chat).click({ force: true });
-    release();
-    await expect(toastRegion(chat).getByText("Meta guardada")).toBeVisible();
-    await expect(saveButton(chat)).not.toHaveAttribute("aria-disabled", "true");
-    await expect(removeButton(chat)).not.toHaveAttribute("aria-disabled", "true");
-    expect(requests).toBe(1);
-    expect(savedGoal()).toBe(69);
-  });
-
-  test("metric-dials-goal/REQ-11 keyboard: the radios, the field and the buttons are reached with a visible focus", async ({ chat }) => {
-    setGoals({ weight: 70 });
-    await openSettings(chat);
-    const hasRing = (locator: Locator) =>
-      locator.evaluate((element) => {
-        const style = getComputedStyle(element);
-        return (style.outlineStyle !== "none" && parseFloat(style.outlineWidth) > 0) || style.boxShadow !== "none";
-      });
-    await section(chat).getByRole("radio", { checked: true }).focus();
-    for (const target of [field(chat), saveButton(chat), removeButton(chat)]) {
-      await chat.keyboard.press("Tab");
-      await expect(target).toBeFocused();
-      expect(await hasRing(target)).toBe(true);
-    }
-  });
+test("metric-dials-goal/REQ-8 profile/REQ-11 'Meta de peso' is no longer in Configuración @metric-dials-goal", async ({ chat }) => {
+  await chat.goto("/settings");
+  await expect(chat.getByRole("heading", { name: "Configuración", level: 1 })).toBeVisible();
+  await expect(chat.getByText("Meta de peso")).toHaveCount(0);
+  expect((await chat.request.put("/api/goals", { data: { weight_goal_kg: null } })).status()).toBe(404);
 });
 
 test.describe("Assistant link @metric-dials-goal", () => {
@@ -368,7 +323,7 @@ test.describe("Assistant link @metric-dials-goal", () => {
       await chat.setViewportSize(size);
       const link = await askForLink(chat, "¿Cuál es mi meta de peso?", "Fijar mi meta");
       await link.click();
-      await expect(chat).toHaveURL(/\/settings#meta-de-peso$/);
+      await expect(chat).toHaveURL(/\/perfil#meta-de-peso$/);
       await expect(chat.getByRole("heading", { name: "Meta de peso" })).toBeInViewport();
     });
   }

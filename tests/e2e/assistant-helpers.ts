@@ -103,6 +103,8 @@ function removeUserRows(userId: string) {
       `delete from daily_logs where user_id = ${u}`,
       // The history table's FK to users is RESTRICT: its rows go before the user.
       `delete from weight_goal_months where user_id = ${u}`,
+      `delete from profiles where user_id = ${u}`,
+      `delete from body_measurements where user_id = ${u}`,
       `delete from audit_events where user_id = ${u}`,
       `delete from rag_indexes where user_id = ${u}`,
       `delete from sessions where user_id = ${u}`,

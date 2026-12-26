@@ -10,7 +10,7 @@ export function countSince(dates: string[], now: Date, days: number) {
 
 export type GroceriesSource = { source: "list" | "cart" | "none"; total: number };
 
-const SHORT_MONTHS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+export const SHORT_MONTHS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
 
 // The Planes tile's line: since when the active plan exists. Days are the Mexico City ones (the app's fixed "today", see serverToday), never the viewer's.
 export function planContext({ createdAt, plans }: { createdAt: string | null; plans: number }, now: Date) {

@@ -11,22 +11,23 @@ type ConfirmationRequest = {
   title: string;
   description: string;
   confirmLabel: string;
+  cancelLabel: string;
   resolve: (confirmed: boolean) => void;
 };
 
-let requestConfirmation: ((title: string, description: string, confirmLabel?: string) => Promise<boolean>) | null = null;
+let requestConfirmation: ((title: string, description: string, confirmLabel: string, cancelLabel: string) => Promise<boolean>) | null = null;
 
-export function confirmDialog(title: string, description: string, confirmLabel = "Confirmar") {
-  return requestConfirmation?.(title, description, confirmLabel) ?? Promise.resolve(false);
+export function confirmDialog(title: string, description: string, confirmLabel = "Confirmar", cancelLabel = "Cancelar") {
+  return requestConfirmation?.(title, description, confirmLabel, cancelLabel) ?? Promise.resolve(false);
 }
 
 export function ConfirmationDialogHost() {
   const [request, setRequest] = useState<ConfirmationRequest | null>(null);
 
   useEffect(() => {
-    requestConfirmation = (title, description, confirmLabel = "Confirmar") =>
+    requestConfirmation = (title, description, confirmLabel, cancelLabel) =>
       new Promise<boolean>((resolve) => {
-        setRequest({ title, description, confirmLabel, resolve });
+        setRequest({ title, description, confirmLabel, cancelLabel, resolve });
       });
     return () => {
       requestConfirmation = null;
@@ -46,7 +47,7 @@ export function ConfirmationDialogHost() {
           <DialogDescription>{request?.description}</DialogDescription>
         </DialogHeader>
         <DialogFooter>
-          <Button variant="outline" onClick={() => close(false)}>Cancelar</Button>
+          <Button variant="outline" onClick={() => close(false)}>{request?.cancelLabel}</Button>
           <Button variant="destructive" onClick={() => close(true)}>{request?.confirmLabel}</Button>
         </DialogFooter>
       </DialogContent>

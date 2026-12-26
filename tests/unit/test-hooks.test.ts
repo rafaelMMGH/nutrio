@@ -57,11 +57,10 @@ test("no warning for a valid or absent pin, or when the hooks are off", () => {
   }
 });
 
-// metric-dials-goal/REQ-13: a goals-only failure flag; the chat flag is unchanged.
-test("metric-dials-goal/REQ-13 x-e2e-fail: goals sets only the goals flag, and only with the hooks on", () => {
-  const headers = () => new Headers({ "x-e2e-fail": "goals" });
-  assert.deepEqual(testHooks(headers(), { E2E_HOOKS: "1" }), { failGoals: true, trace: false });
-  assert.deepEqual(testHooks(headers(), {}), { trace: false });
-  assert.deepEqual(testHooks(headers(), { E2E_HOOKS: "1", NODE_ENV: "production" }), { trace: false });
+test("profile/REQ-12 x-e2e-fail: profile sets only the profile flag, and only with the hooks on", () => {
+  const headers = new Headers({ "x-e2e-fail": "profile" });
+  assert.deepEqual(testHooks(headers, { E2E_HOOKS: "1" }), { failProfile: true, trace: false });
+  assert.deepEqual(testHooks(headers, {}), { trace: false });
+  assert.deepEqual(testHooks(headers, { E2E_HOOKS: "1", NODE_ENV: "production" }), { trace: false });
   assert.deepEqual(testHooks(new Headers({ "x-e2e-fail": "chat" }), { E2E_HOOKS: "1" }), { fail: true, trace: false });
 });

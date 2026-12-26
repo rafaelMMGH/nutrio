@@ -1,0 +1,230 @@
+/* Perfil (specs/profile). Colours and radii come from the --nt-* tokens (components/nutrio/tokens.css). */
+
+.pf { display: grid; gap: 12px; padding-bottom: 24px; color: var(--nt-ink); font-size: 14px; line-height: 1.4; font-variant-numeric: tabular-nums; }
+.pf :where(h1, h2, h3, p) { margin: 0; font-weight: 500; }
+.pf p { font-weight: 400; color: inherit; }
+.pf [hidden] { display: none; }
+.pf button { font: inherit; cursor: pointer; }
+.pf button[aria-disabled="true"] { cursor: default; }
+.pf :where(label, legend, .pf-row small) { display: block; padding: 0; color: var(--nt-muted); font-size: 13px; font-weight: 400; }
+
+.pf-head { display: flex; align-items: center; flex-wrap: wrap; gap: 16px; min-height: 64px; }
+.pf-head h1 { font-size: 40px; line-height: 1.05; letter-spacing: -0.025em; }
+.pf-save { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.pf-state { color: var(--nt-muted); font-size: 13px; }
+.pf-ghost { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 44px; padding: 0 16px; border: 0; border-radius: var(--nt-radius-pill); background: transparent; color: var(--nt-ink); }
+.pf-ghost:hover { background: var(--nt-glass-hover); }
+.pf-primary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 48px; padding: 0 24px; border-radius: var(--nt-radius-pill); font-size: 14px; white-space: nowrap; transition: transform 160ms ease; }
+.pf-primary:active { transform: scale(0.97); }
+.pf .pf-primary[aria-disabled="true"] { border-color: var(--nt-border); background: transparent; box-shadow: none; color: var(--nt-muted); transform: none; }
+
+.pf-grid { display: grid; grid-template-columns: minmax(0, 0.7fr) minmax(0, 1fr); gap: var(--nt-gap-lg); align-items: start; }
+.pf-card { display: grid; gap: 18px; min-width: 0; padding: 24px; box-sizing: border-box; border: 1px solid var(--nt-border); border-radius: var(--nt-radius-card); background: var(--nt-surface); }
+.pf-card h2 { display: flex; align-items: center; gap: 12px; min-height: 36px; font-size: 16px; }
+/* "Medidas corporales": the figure on the sky card, the form on a panel beside it. */
+.pf-card.pf-body { container-type: inline-size; padding: 0; border-color: transparent; background: var(--nt-sky); }
+.pf-body h2 { position: absolute; z-index: 1; top: 20px; left: 24px; color: var(--nt-on-accent); }
+.pf-body-in { position: relative; display: grid; }
+.pf-panel { display: grid; gap: 22px; align-content: start; margin: 10px; padding: 20px 22px; border-radius: var(--nt-radius-inner); background: var(--nt-surface); }
+
+/* Text fields */
+.pf-text { display: grid; gap: 6px; min-width: 0; }
+.pf-input { display: flex; align-items: center; gap: 12px; height: 48px; padding: 0 16px; box-sizing: border-box; border: 1px solid var(--nt-border); border-radius: var(--nt-radius-pill); background: var(--nt-bg); }
+.pf-input > span { display: inline-flex; flex: none; color: var(--nt-muted); font-size: 13px; white-space: nowrap; }
+.pf-input svg { width: 18px; height: 18px; stroke-width: 1.6; }
+.pf :is(.pf-input, .pf-number-box) input { flex: 1; width: 100%; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; box-shadow: none; background: transparent; color: inherit; font-size: 16px; }
+/* :focus-within for text fields: the calendar button inside a date input does not match input:focus. */
+.pf :is(.pf-input:focus-within, .pf-number-box:has(input:focus)) { border-color: var(--nt-ink); box-shadow: var(--nt-focus); }
+.pf :is(.pf-input, .pf-number-box):has(input[aria-invalid="true"]) { border-color: var(--nt-danger); }
+.pf .pf-error { color: var(--nt-danger); font-size: 13px; }
+
+.pf-who { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 24px; align-items: center; }
+.pf-photo-btn { position: relative; padding: 0; border: 0; border-radius: 50%; background: none; }
+.pf-photo { display: grid; place-items: center; width: 96px; height: 96px; border-radius: 50%; background: var(--nt-yellow); color: var(--nt-on-accent); font-size: 38px; font-weight: 500; }
+.pf-photo img { width: 72%; height: 72%; object-fit: contain; }
+.pf-photo-edit { position: absolute; right: -6px; bottom: -4px; display: grid; place-items: center; width: 36px; height: 36px; border: 1px solid var(--nt-border); border-radius: 50%; background: var(--nt-surface); color: var(--nt-ink); }
+
+.pf-plan { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 64px; padding: 0 16px; border-radius: var(--nt-radius-inner); background: var(--nt-yellow); color: var(--nt-on-accent); }
+.pf-plan > a:not(.pf-link) { display: flex; align-items: center; gap: 14px; flex: 1; min-width: 0; min-height: 64px; margin: 0 -16px; padding: 0 16px; border-radius: inherit; color: inherit; text-decoration: none; }
+.pf-plan > a > span:nth-child(2) { flex: 1; min-width: 0; }
+.pf-plan strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; font-weight: 500; }
+.pf-plan small { color: var(--nt-on-accent-sub); font-size: 12px; }
+.pf-link { display: inline-flex; align-items: center; min-width: 44px; min-height: 44px; padding: 0; border: 0; border-radius: 8px; background: none; color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+
+/* Native radios, drawn as circles (days) or pills (goal direction): arrows and groups come from the browser. */
+.pf fieldset { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.pf legend { margin-bottom: 6px; }
+.pf fieldset label { position: relative; display: grid; place-items: center; height: 44px; border: 1px solid var(--nt-border); border-radius: var(--nt-radius-pill); box-sizing: border-box; color: var(--nt-ink); font-size: 14px; cursor: pointer; transition: background-color 160ms ease, color 160ms ease; }
+.pf fieldset input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.pf fieldset label:has(:focus-visible) { box-shadow: var(--nt-focus); }
+.pf-days label { flex: none; width: 44px; }
+.pf-days label[data-in] { border-color: var(--nt-sky-accent); background: var(--nt-sky); color: var(--nt-on-accent); }
+.pf-choice label { flex: 1; min-width: 72px; padding: 0 6px; }
+.pf fieldset label:has(:checked) { border-color: var(--nt-ink); background: var(--nt-ink); color: var(--nt-on-ink); }
+.pf-choice .pf-error { flex-basis: 100%; }
+
+.pf-notes { display: grid; gap: 6px; }
+.pf-row { display: flex; justify-content: space-between; gap: 12px; }
+.pf textarea { display: block; width: 100%; min-height: 104px; padding: 14px 16px; box-sizing: border-box; resize: vertical; border: 1px solid var(--nt-border); border-radius: var(--nt-radius-inner); outline: 0; background: var(--nt-bg); color: inherit; font-size: 16px; line-height: 1.45; }
+.pf textarea:focus-visible { border-color: var(--nt-ink); box-shadow: var(--nt-focus); }
+
+/* A value's name: it names the field under it and opens Medirme. */
+.pf .pf-name { display: inline-flex; align-items: center; gap: 2px; min-height: 28px; margin-left: -8px; padding: 0 8px; border: 0; border-radius: var(--nt-radius-pill); background: none; color: var(--nt-muted); font-size: 13px; }
+.pf .pf-name:hover { background: var(--nt-glass-hover); color: var(--nt-ink); }
+.pf h3 .pf-name { color: var(--nt-ink); font-size: 15px; font-weight: 500; }
+
+/* Number fields */
+.pf-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 14px; }
+.pf-number { display: grid; align-content: start; gap: 6px; min-width: 0; }
+.pf-number-box { display: flex; align-items: center; height: 48px; padding: 0 1px; box-sizing: border-box; border: 1px solid var(--nt-border); border-radius: var(--nt-radius-pill); background: var(--nt-bg); }
+.pf .pf-number-box input { text-align: right; font-weight: 500; }
+.pf-unit { flex: 1; padding-left: 4px; color: var(--nt-muted); font-size: 13px; }
+.pf-step { display: grid; place-items: center; flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: inherit; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.pf-step:hover { background: var(--nt-glass-hover); }
+.pf-step[aria-disabled="true"] { background: transparent; opacity: 0.4; }
+.pf .pf-line { min-height: 17px; color: var(--nt-muted); font-size: 12px; }
+.pf-goal { padding-block: 20px 12px; border-block: 1px solid var(--nt-border); scroll-margin-top: 108px; }
+.pf-goal-form { display: grid; gap: 10px; min-width: 0; }
+.pf-goal .pf-link { justify-self: start; }
+.pf-link.is-quiet { color: var(--nt-muted); }
+.pf .pf-link[aria-disabled="true"] { opacity: 0.5; text-decoration: none; }
+.pf-number[data-on] .pf-number-box { border-color: var(--nt-yellow-accent); background: color-mix(in srgb, var(--nt-yellow) 22%, var(--nt-bg)); }
+
+/* The figure: its colours are fixed, because the sky card is the same in both themes. */
+.pf-figure {
+  --pf-fig-light: #f4f8fd; --pf-fig-shade: #a9c1e0; --pf-fig-line: rgb(47 78 140 / 0.55); --pf-fig-ink: #1a2c52; --pf-fig-band: #f2d678; --pf-fig-band-edge: #5c4a0a;
+  position: relative; overflow: hidden; touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none;
+}
+.pf-figure:active { cursor: grabbing; }
+.pf-figure canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.pf-tag { position: absolute; top: 0; left: 0; display: grid; padding: 6px 12px; border: 1px solid rgb(26 44 82 / 0.18); border-radius: 16px; background: #ffffff; color: var(--nt-on-accent); line-height: 1.25; white-space: nowrap; pointer-events: none; }
+.pf-tag small { color: var(--nt-on-accent-sub); font-size: 12px; }
+.pf-tag b { font-size: 13px; font-weight: 600; }
+.pf-tag[data-on] { border-color: #5c4a0a; background: var(--nt-yellow); }
+.pf-figure-hint { position: absolute; inset: auto 0 10px; color: var(--nt-on-accent-sub); font-size: 12px; text-align: center; pointer-events: none; }
+
+/* A dial beside its field. The dial's own colours are for the black card: here the ring sits on the panel. */
+.pf-turn { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 18px; align-items: center; }
+.pf-dial { --nt-dial-size: 116px; --nt-dial-readout: 19px; --nt-dial-accent: var(--nt-yellow-accent); --nt-dial-tick: color-mix(in srgb, var(--nt-muted) 60%, transparent); margin: 14px; --nt-dial-focus: color-mix(in srgb, var(--nt-sky-deep) 70%, transparent); }
+.pf-dial .nt-dial-mark { fill: var(--nt-ink); }
+.pf-dial .nt-dial-tick.is-lit { stroke: var(--nt-ink); }
+
+.pf-figure-column { display: flex; flex-direction: column; min-height: 420px; padding-bottom: 20px; }
+.pf-figure-column > .pf-figure { flex: 1; }
+.pf-figure-column > .pf-primary { align-self: center; }
+.pf-ruler { position: relative; height: 44px; border-radius: 14px; outline: 0; touch-action: pan-y; cursor: ew-resize; }
+.pf-ruler:focus-visible { box-shadow: var(--nt-focus); }
+.pf-ruler-marks { position: absolute; inset: 8px 14px; background: repeating-linear-gradient(90deg, var(--nt-muted) 0 1px, transparent 1px 10%) 0 0 / calc(100% - 1px) 100% no-repeat, linear-gradient(var(--nt-muted), var(--nt-muted)) 100% 0 / 1px 100% no-repeat, repeating-linear-gradient(90deg, color-mix(in srgb, var(--nt-muted) 55%, transparent) 0 1px, transparent 1px 2%) 0 100% / 100% 45% no-repeat; }
+/* The ruler is drawn with backgrounds, which forced colours drop. */
+.pf-ruler-marks, .pf-ruler-needle, .pf-tape, .pf-tape-band { forced-color-adjust: none; }
+.pf-ruler-needle { position: absolute; top: 0; bottom: 0; width: 4px; margin-left: -2px; border-radius: 4px; background: var(--nt-ink); }
+.pf-ruler-needle[data-empty] { opacity: 0.35; }
+
+/* Medirme: the list, the figure close up and the value, then the tape across the page (REQ-21 to REQ-23). */
+.pf-measure { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 16px; scroll-margin-top: 240px; }
+.pf-measure-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.pf-measure-head h2 { font-size: 20px; }
+.pf-done { height: 44px; padding: 0 22px; border-radius: var(--nt-radius-pill); font-size: 14px; }
+.pf-stage { display: grid; grid-template-columns: 220px minmax(0, 1fr) minmax(280px, 340px); gap: 24px; height: 440px; }
+.pf-list { position: relative; display: flex; flex-direction: column; justify-content: center; gap: 2px; }
+.pf-list button { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 0 16px; border: 0; border-radius: var(--nt-radius-pill); background: transparent; color: var(--nt-ink); font-size: 15px; text-align: left; white-space: nowrap; }
+.pf-list button:hover { background: var(--nt-glass-hover); }
+.pf-list small { color: var(--nt-muted); font-size: 13px; }
+.pf-list [aria-current] { background: var(--nt-yellow); color: var(--nt-on-accent); font-weight: 500; }
+.pf-list [aria-current] small { color: var(--nt-on-accent-sub); }
+.pf-stage .pf-figure { border-radius: var(--nt-radius-card); background: var(--nt-sky); }
+.pf-reading { display: flex; flex-direction: column; justify-content: center; gap: 10px; min-width: 0; }
+.pf-reading-head { display: flex; align-items: center; gap: 8px; }
+.pf-reading h3 { flex: 1; font-size: 22px; font-weight: 400; }
+.pf-reading > p { max-width: 34ch; color: var(--nt-muted); font-size: 15px; }
+.pf-reading .pf-number-box { height: 96px; padding: 0 8px; border-radius: var(--nt-radius-card); background: var(--nt-surface); }
+.pf .pf-reading .pf-number-box input { font-size: 56px; font-weight: 400; letter-spacing: -0.04em; flex: 1.7; }
+.pf-reading .pf-unit { padding: 18px 0 0 6px; font-size: 18px; }
+.pf-reading .pf-line { font-size: 14px; }
+.pf-tape { position: relative; height: 104px; outline: 0; border-radius: var(--nt-radius-inner); touch-action: pan-y; cursor: ew-resize; user-select: none; -webkit-user-select: none; }
+.pf-tape:focus-visible { box-shadow: var(--nt-focus); }
+.pf-tape-band { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; background: var(--nt-yellow); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.55), inset 0 -1px 0 rgb(92 74 10 / 0.3); }
+.pf-tape-band canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.pf-tape::after { content: ""; position: absolute; top: 0; left: 50%; width: 4px; height: 38px; margin-left: -2px; border-radius: 0 0 4px 4px; background: #b04a24; }
+.pf-round { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: 50%; }
+
+.pf-dialog { padding: 24px; gap: 20px; border-radius: var(--nt-radius-card); background: var(--nt-surface); }
+.pf-dialog [data-slot="dialog-title"] { margin: 0; font-size: 18px; font-weight: 500; }
+.pf-dialog .pf-primary { justify-self: end; }
+.pf-picker { display: grid; grid-template-columns: repeat(4, 56px); justify-content: space-between; gap: 14px; }
+.pf-picker button { padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; }
+.pf-picker .pf-photo { width: 56px; height: 56px; font-size: 22px; }
+.pf-picker button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--nt-surface), 0 0 0 4px var(--nt-ink); }
+
+/* Side by side: the figure's column and the form's. Below that, the figure goes on top. */
+@container (min-width: 640px) {
+  .pf-body-in { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); }
+}
+
+@media (max-width: 1279px) {
+  .pf-stage { grid-template-columns: 196px minmax(0, 1fr) minmax(240px, 280px); gap: 16px; }
+  .pf-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 937px) {
+  .pf-head h1 { font-size: 32px; }
+  .pf-goal { scroll-margin-top: 16px; }
+  /* With unsaved changes the bar floats above the bottom navigation, beside the assistant's button (shell.css). */
+  .pf-save[data-dirty] {
+    position: fixed;
+    z-index: 39;
+    left: 16px;
+    right: 82px;
+    bottom: calc(88px + env(safe-area-inset-bottom));
+    min-height: 56px;
+    padding: 4px 4px 4px 18px;
+    box-sizing: border-box;
+    border: 1px solid var(--nt-border);
+    border-radius: var(--nt-radius-pill);
+    background: var(--nt-surface);
+    box-shadow: 0 12px 32px var(--nt-glass-shadow);
+  }
+  .pf-save[data-dirty] .pf-state { flex: 1; line-height: 1.2; }
+  .pf-save[data-dirty] .pf-ghost { width: 44px; padding: 0; flex: none; }
+  .pf-save[data-dirty] .pf-ghost span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .pf-save[data-dirty] .pf-primary { padding: 0 18px; }
+  .pf:has(.pf-save[data-dirty]) { padding-bottom: 88px; }
+}
+/* Medirme in one column, with everything within reach of a thumb: the list scrolls sideways. */
+@media (max-width: 937px) {
+  .pf .pf-name { min-height: 44px; }
+  /* Tall enough to open at the top of the screen, so the tape stays above the save bar and the navigation. */
+  .pf-measure { gap: 10px; min-height: calc(100dvh - 108px); scroll-margin-top: 12px; }
+  .pf-stage { display: flex; flex-direction: column; gap: 10px; height: auto; }
+  .pf-list { flex-direction: row; justify-content: flex-start; gap: 6px; margin: 0 -16px; padding: 3px 16px; overflow-x: auto; scrollbar-width: none; }
+  .pf-list button { flex: none; flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; min-height: 52px; line-height: 1.25; }
+  .pf-list button:not([aria-current]) { background: var(--nt-surface); }
+  .pf-stage .pf-figure { flex: none; height: clamp(120px, 100dvh - 600px, 320px); }
+  .pf-reading { gap: 6px; }
+  .pf-tape { height: 92px; }
+  .pf-reading .pf-number-box { height: 76px; }
+  .pf .pf-reading .pf-number-box input { font-size: 44px; }
+  .pf-reading > p { max-width: none; font-size: 14px; }
+}
+@media (max-width: 479px) {
+  .pf-card { padding: 18px; }
+  .pf-panel { padding: 18px 14px; }
+  .pf-two { grid-template-columns: minmax(0, 1fr); }
+  .pf-dial { --nt-dial-size: 88px; --nt-dial-readout: 16px; margin: 10px 4px; }
+  .pf-turn .pf-unit { flex: none; padding-left: 2px; }
+  .pf-turn { gap: 10px; }
+  .pf-who { gap: 18px; }
+  .pf-photo-btn .pf-photo { width: 80px; height: 80px; }
+  .pf-save[data-dirty] { padding-left: 16px; }
+  .pf-save[data-dirty] .pf-state { font-size: 12px; }
+  .pf-save[data-dirty] .pf-primary svg { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pf-primary, .pf fieldset label { transition: none; }
+  .pf-primary:active { transform: none; }
+}
+/* Backgrounds and shadows are dropped here, so what is chosen and what has the focus need system colours and outlines. */
+@media (forced-colors: active) {
+  .pf fieldset label:has(:checked), .pf-picker button[aria-pressed="true"], .pf-list [aria-current] { forced-color-adjust: none; border-color: Highlight; background: Highlight; color: HighlightText; }
+  .pf :is(.pf-input:focus-within, .pf-number-box:has(input:focus)), .pf fieldset label:has(:focus-visible), .pf :is(textarea, button, a, .pf-ruler, .pf-tape, .nt-dial-knob):focus-visible, .pf-dialog button:focus-visible { outline: 2px solid CanvasText; outline-offset: 2px; }
+}

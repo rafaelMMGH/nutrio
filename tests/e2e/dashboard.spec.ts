@@ -743,11 +743,11 @@ test("Métricas: title without a range, four tabs, four tiles in order, no order
 });
 
 test("Peso dial saves today's weight, with no dialog and no goal request", async ({ page }) => {
-  // metric-dials-peso/REQ-1, REQ-9, REQ-10: turning the dial replaces the old modal; a weight save never calls /api/goals (metric-dials-goal/REQ-7).
+  // metric-dials-peso/REQ-1, REQ-9, REQ-10: turning the dial replaces the old modal; a weight save never saves the profile, where the goal lives (metric-dials-goal/REQ-7).
   const hadRow = count(`select count(*) from daily_logs where date = '${TODAY}'`) > 0;
   const previous = sql(`select weight_kg from daily_logs where date = '${TODAY}'`);
   const goalCalls: string[] = [];
-  page.on("request", (request) => request.url().includes("/api/goals") && goalCalls.push(request.url()));
+  page.on("request", (request) => request.url().includes("/api/profile") && goalCalls.push(request.url()));
   const knob = page.locator(".nt-metrics").getByRole("slider", { name: "Peso", exact: true });
   await knob.focus();
   const [response] = await Promise.all([page.waitForResponse((r) => r.url().includes("/api/daily-logs/") && r.request().method() === "PUT" && r.status() < 400), page.keyboard.press("ArrowUp")]);
@@ -1097,7 +1097,7 @@ for (const scheme of ["light", "dark"] as const) {
     // At 1440 px the pill already shows the name and email, so the menu has no header of its own (it has one below 1280 px).
     await expect(page.locator(".nt-profile-btn strong")).not.toBeEmpty();
     await expect(menu.locator(".nt-menu-head")).toBeHidden();
-    await expect(menu.getByRole("menuitem")).toHaveText(["Papelera", "Cerrar sesión"]);
+    await expect(menu.getByRole("menuitem")).toHaveText(["Perfil", "Papelera", "Cerrar sesión"]);
     expect(await menu.evaluate((node) => getComputedStyle(node).backdropFilter)).toContain("blur");
     // Sign-out is the only red entry.
     const hue = (name: string) => menu.getByRole("menuitem", { name }).evaluate((node) => getComputedStyle(node).color);

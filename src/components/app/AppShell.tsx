@@ -9,12 +9,13 @@ import "@/components/nutrio/tokens.css";
 import { ConfirmationDialogHost } from "@/components/app/feedback";
 import { AssistantPageProvider, useAssistantState } from "@/components/app/assistant";
 import { AssistantChat, SHEET_QUERY } from "@/components/shared/AssistantChat";
+import { confirmLeave } from "@/components/profile/useLeaveGuard";
 import { UploadWizard } from "@/components/app/upload-wizard/UploadWizard";
 import "./shell.css";
 import { api, getErrorMessage } from "@/lib/client/api";
 import { useMediaQuery } from "@/lib/client/useMediaQuery";
 
-export type ShellUser = { name: string; email: string };
+export type ShellUser = { name: string; email: string; avatar?: string | null };
 
 type Shell = {
   /** Re-runs the Server Components for the current route and tells client-loaded views to refetch. */
@@ -82,6 +83,7 @@ export function AppShell({ user, chef, children }: Props) {
   const shell = useMemo<Shell>(() => ({ refresh, openDrawer, assistantBusy, askAssistant, openUpload }), [refresh, openUpload, openDrawer, assistantBusy, askAssistant]);
 
   async function logout() {
+    if (!(await confirmLeave())) return;
     try {
       await api("/api/auth/logout", { method: "POST", body: "{}" });
       toast.success("Sesión cerrada");

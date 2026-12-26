@@ -8,7 +8,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
   const { user } = await getPageSession();
   const db = await loadFor(user, "chef");
   return (
-    <AppShell user={{ name: user.name, email: user.email }} chef={chefSelection(db, user.id)}>
+    <AppShell user={{ name: user.name, email: user.email, avatar: user.avatar }} chef={chefSelection(db, user.id)}>
       {children}
     </AppShell>
   );

@@ -1,6 +1,7 @@
 import { id, now } from "@/lib/domain/nutrition";
 import { json } from "@/lib/http/respond";
 import { requireSession } from "@/lib/http/auth";
+import { saveDayWeight } from "@/lib/server/day-weight";
 import { prisma } from "@/lib/storage/pg";
 import { dailyLogSchema, isoDateSchema } from "@/lib/validation/schemas";
 import { ZodError } from "zod";
@@ -30,21 +31,8 @@ export async function PUT(request: Request, { params }: Params) {
       return json({ log: toLog(date, log) });
     }
 
-    // A weight save also records the weight it replaced, for the verified Deshacer restore (REQ-11, REQ-14).
-    const saved = await prisma.$transaction(async (tx) => {
-      // The touch goes first: its row lock serialises overlapping weight saves, so `replaced` is what the previous one stored.
-      await tx.dailyLog.updateMany({ where: { user_id: auth.user.id, date: day }, data: { updated_at: now() } });
-      const previous = await tx.dailyLog.findUnique({ where });
-      const stamp = now();
-      const replaced_weight_kg = previous?.weight_kg ?? null;
-      const log = await tx.dailyLog.upsert({
-        where,
-        update: { ...changes, replaced_weight_kg, updated_at: stamp },
-        // created_at equals updated_at only on a row this save created: the restore deletes it on that proof.
-        create: { ...create, ...changes, replaced_weight_kg, created_at: stamp, updated_at: stamp }
-      });
-      return { log, replaced_weight_kg };
-    });
+    const weight_kg = body.weight_kg;
+    const saved = await prisma.$transaction((tx) => saveDayWeight(tx, auth.user.id, day, { ...changes, weight_kg }));
     return json({ log: { ...toLog(date, saved.log), replaced_weight_kg: saved.replaced_weight_kg }, replaced_weight_kg: saved.replaced_weight_kg });
   } catch (error) {
     if (error instanceof ZodError) return json({ error: "Invalid request", issues: error.flatten() }, 400);
