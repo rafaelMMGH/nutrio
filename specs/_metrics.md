@@ -11,3 +11,4 @@ One row per feature when it reaches `implemented` (the orchestrator appends it).
 |---|---|---|---|---|---|---|---|---|
 | metric-dials-goal | full | 13 | 2026-11-23 | 1.5 | | 0 | 1 | 0 |
 | metric-dials-peso | full | 27 | 2026-12-13 | 480 | 23.4M / 108k (US2 and close only, 2026-12-13 session) | 2 | 2 | 0 |
+| profile | full | 23 | 2026-12-25 | 3.8 (includes the merge session) | 48.3M / 436k (sessions since 2026-12-15) | 2 | 2 | 0 |
